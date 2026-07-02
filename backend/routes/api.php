@@ -3,14 +3,21 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AttendanceController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Middleware\VerifyDeviceToken;
 
 use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\DashboardController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// Auth routes (public)
+Route::post('/login', [AuthController::class, 'login']);
+
+// Authenticated user routes
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', fn (Request $request) => $request->user());
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
+});
 
 // IoT Device routes
 Route::middleware([VerifyDeviceToken::class])->group(function () {
