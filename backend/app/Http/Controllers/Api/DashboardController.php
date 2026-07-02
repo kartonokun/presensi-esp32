@@ -83,7 +83,7 @@ class DashboardController extends Controller
         return response()->json($query->paginate(50));
     }
 
-    public function deleteStudent($id)
+    public function deleteStudent(int $id)
     {
         $student = Student::findOrFail($id);
         $student->delete();
