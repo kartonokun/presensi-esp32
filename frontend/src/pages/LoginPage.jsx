@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
+import { Shield, Eye, EyeOff, Loader2, AlertTriangle, Key } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function LoginPage() {
@@ -27,135 +27,108 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f2ede4] flex" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-      {/* Left panel */}
-      <div className="hidden lg:flex flex-col justify-between w-[45%] bg-[#6d28d9] border-r-[2.5px] border-black p-10">
-        <div>
-          <div className="flex items-center gap-3 mb-12">
-            <div className="w-10 h-10 bg-[#facc15] border-[2.5px] border-black flex items-center justify-center rounded-md shadow-[3px_3px_0_#000]">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#0d0d0d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </div>
-            <span className="text-white text-lg font-extrabold tracking-tight">PresensiIoT</span>
+    <div className="min-h-screen bg-[#f2ede4] flex flex-col items-center justify-center p-4 select-none" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+      {/* Background decorative square */}
+      <div className="absolute top-10 left-10 w-24 h-24 bg-[#facc15] border-[3px] border-black hidden md:block" style={{ transform: 'rotate(-6deg)' }} />
+      <div className="absolute bottom-10 right-12 w-28 h-28 bg-[#22d3ee] border-[3px] border-black shadow-[4px_4px_0_#000] hidden md:block" style={{ transform: 'rotate(8deg)' }} />
+
+      <div className="w-full max-w-[440px] relative animate-fade-in-up">
+        {/* Brand Header */}
+        <div className="flex items-center justify-center gap-3 mb-6">
+          <div className="w-12 h-12 bg-[#6d28d9] border-[3px] border-black flex items-center justify-center rounded-lg shadow-[4px_4px_0_#000]">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
           </div>
-          <h2 className="text-4xl font-extrabold text-white leading-tight mb-4">
-            Pantau Absensi<br />Secara Real-time
-          </h2>
-          <p className="text-violet-200 text-base font-medium leading-relaxed">
-            Sistem absensi pintar berbasis IoT dengan ESP32 RFID, analitik AI Gemini, dan notifikasi orang tua otomatis.
-          </p>
+          <div className="text-left">
+            <h1 className="text-2xl font-black text-[#0d0d0d] tracking-tight leading-none">PresensiIoT</h1>
+            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Panel Administrator</span>
+          </div>
         </div>
 
-        {/* Feature badges */}
-        <div className="flex flex-col gap-3">
-          {['📡 Real-time WebSocket via Reverb','🤖 Analitik AI powered by Gemini','📲 Notifikasi WA & Telegram Otomatis','🔑 RFID MFRC522 Authentication'].map(f => (
-            <div key={f} className="flex items-center gap-3 bg-white/10 border border-white/20 rounded-lg px-4 py-3">
-              <span className="text-sm font-semibold text-white">{f}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right panel - Login form */}
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md animate-fade-in-up">
-          {/* Logo (mobile) */}
-          <div className="flex items-center gap-3 mb-8 lg:hidden">
-            <div className="w-10 h-10 bg-[#6d28d9] border-[2.5px] border-black flex items-center justify-center rounded-md shadow-[3px_3px_0_#000]">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </div>
-            <span className="text-[#0d0d0d] text-lg font-extrabold">PresensiIoT</span>
+        {/* Login Card */}
+        <div className="nb-card p-8 bg-white border-[3px] border-black shadow-[8px_8px_0_#000]">
+          <div className="border-b-[2.5px] border-black pb-4 mb-6">
+            <h2 className="text-xl font-black text-[#0d0d0d]">Selamat Datang</h2>
+            <p className="text-xs font-bold text-gray-500 mt-1">Masukkan email & password untuk mengakses dashboard.</p>
           </div>
 
-          {/* Heading */}
-          <h1 className="text-3xl font-extrabold text-[#0d0d0d] mb-1 tracking-tight">
-            Masuk ke Dashboard
-          </h1>
-          <p className="text-sm font-medium text-gray-500 mb-8">
-            Masukkan kredensial akun administrator Anda.
-          </p>
-
-          {/* Error box */}
           {error && (
-            <div className="flex items-center gap-3 bg-[#f43f5e] border-[2.5px] border-black rounded-lg px-4 py-3 mb-5 shadow-[3px_3px_0_#000]">
-              <AlertTriangle size={16} className="flex-shrink-0 text-white" />
-              <span className="text-sm font-bold text-white">{error}</span>
+            <div className="flex items-start gap-3 bg-[#f43f5e] border-[2.5px] border-black rounded-lg p-3.5 mb-5 shadow-[3px_3px_0_#000] text-white">
+              <AlertTriangle size={18} className="flex-shrink-0 mt-0.5" />
+              <div className="text-xs font-black">{error}</div>
             </div>
           )}
 
-          {/* Form card */}
-          <div className="nb-card p-7">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Email */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-[#0d0d0d] uppercase tracking-wider block" htmlFor="email">
-                  Email
-                </label>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block" htmlFor="email">
+                Alamat Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                className="nb-input h-[45px] font-bold"
+                placeholder="admin@sekolah.id"
+              />
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block" htmlFor="password">
+                Password
+              </label>
+              <div className="relative">
                 <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
+                  id="password"
+                  type={showPwd ? 'text' : 'password'}
                   required
-                  value={form.email}
-                  onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                  className="nb-input"
-                  placeholder="admin@sekolah.id"
+                  value={form.password}
+                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                  className="nb-input h-[45px] pr-12 font-bold"
+                  placeholder="••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd(s => !s)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#0d0d0d] transition-colors p-1"
+                  tabIndex={-1}
+                >
+                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
+            </div>
 
-              {/* Password */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-[#0d0d0d] uppercase tracking-wider block" htmlFor="password">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPwd ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    required
-                    value={form.password}
-                    onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                    className="nb-input pr-12"
-                    placeholder="••••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPwd(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#0d0d0d] transition-colors p-1"
-                    tabIndex={-1}
-                  >
-                    {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </div>
+            {/* Submit Button */}
+            <button
+              id="btn-login"
+              type="submit"
+              disabled={loading}
+              className="nb-btn nb-btn-primary w-full py-3 text-sm font-black disabled:opacity-60 disabled:cursor-not-allowed mt-2 border-[2.5px]"
+            >
+              {loading ? (
+                <><Loader2 size={16} className="animate-spin-slow" /> Memverifikasi...</>
+              ) : (
+                <><Shield size={16} /> Masuk ke Dashboard</>
+              )}
+            </button>
+          </form>
+        </div>
 
-              {/* Submit */}
-              <button
-                id="btn-login"
-                type="submit"
-                disabled={loading}
-                className="nb-btn nb-btn-primary w-full py-3 px-6 text-sm mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <><Loader2 size={16} className="animate-spin-slow" /> Memverifikasi...</>
-                ) : (
-                  <><Shield size={16} /> Masuk ke Dashboard</>
-                )}
-              </button>
-            </form>
+        {/* Demo Hint */}
+        <div className="nb-card p-3.5 bg-[#facc15] border-[2.5px] border-black shadow-[4px_4px_0_#000] mt-6 flex items-center gap-3">
+          <div className="w-8 h-8 bg-white border-[2px] border-black rounded-md flex items-center justify-center flex-shrink-0">
+            <Key size={16} />
           </div>
-
-          {/* Hint */}
-          <p className="text-center text-xs font-medium text-gray-400 mt-5">
-            Default:{' '}
-            <span className="font-mono font-bold text-[#0d0d0d]">admin@sekolah.id</span>{' '}
-            /{' '}
-            <span className="font-mono font-bold text-[#0d0d0d]">admin123</span>
-          </p>
+          <div className="text-xs font-bold text-[#0d0d0d]">
+            Kredensial Demo:{' '}
+            <span className="font-mono bg-white/40 px-1 rounded">admin@sekolah.id</span> /{' '}
+            <span className="font-mono bg-white/40 px-1 rounded">admin123</span>
+          </div>
         </div>
       </div>
     </div>
