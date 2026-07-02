@@ -15,6 +15,7 @@ powershell.bat
 /frontend/dist/
 /frontend/dist-ssr/
 /frontend/*.local
+/frontend/.env
 
 # OS
 .DS_Store
