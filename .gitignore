@@ -1,0 +1,30 @@
+# Windows Exec Wrapper
+powershell.bat
+
+# Laravel
+/backend/vendor/
+/backend/.env
+/backend/.env.backup
+/backend/public/storage
+/backend/storage/*.key
+/backend/bootstrap/cache/*
+/backend/storage/logs/*
+
+# React/Vite (Node)
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDEs
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
