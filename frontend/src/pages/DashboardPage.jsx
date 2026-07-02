@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, ClipboardCheck, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Users, ClipboardCheck, AlertTriangle, TrendingUp, RefreshCw } from 'lucide-react';
 import AttendanceChart from '../components/AttendanceChart';
 import LiveFeed from '../components/LiveFeed';
 import AiRecommendationCard from '../components/AiRecommendationCard';
@@ -15,50 +15,85 @@ const CHART_PLACEHOLDER = [
   { date: 'Min', present: 0, late: 0 },
 ];
 
+function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
+  return (
+    <div className={`border-[2.5px] border-black rounded-lg shadow-[5px_5px_0_#0d0d0d] p-6 flex items-start justify-between gap-4 ${bgColor}`}>
+      <div className="flex-1 min-w-0">
+        <div className="text-[11px] font-black uppercase tracking-wider opacity-80 leading-none">{label}</div>
+        <div className="text-4xl font-extrabold tracking-tighter mt-2 mb-1.5 leading-none">{value}</div>
+        <div className="text-xs font-bold opacity-70">{subtext}</div>
+      </div>
+      <div className={`w-12 h-12 border-[2px] border-black shadow-[2px_2px_0_#0d0d0d] rounded-lg flex items-center justify-center flex-shrink-0 ${iconBg}`}>
+        <Icon size={22} />
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const [stats, setStats] = useState({ total_students: 0, present_today: 0, late_today: 0, attendance_rate: 0 });
   const [recentFeed, setRecentFeed] = useState([]);
   const [chartData, setChartData] = useState(CHART_PLACEHOLDER);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  const fetchDashboard = () => {
+    setLoadingStats(true);
+    Promise.all([
+      api.get('/dashboard/stats').catch(() => ({ data: {} })),
+      api.get('/attendance/today').catch(() => ({ data: { data: [] } })),
+    ]).then(([statsRes, feedRes]) => {
+      setStats(statsRes.data);
+      setRecentFeed(feedRes.data.data ?? []);
+    }).finally(() => setLoadingStats(false));
+  };
 
   useEffect(() => {
-    api.get('/dashboard/stats').then(res => setStats(res.data)).catch(() => {});
-    api.get('/attendance/today').then(res => setRecentFeed(res.data.data ?? [])).catch(() => {});
+    fetchDashboard();
   }, []);
 
   const statCards = [
-    { label: 'Total Siswa', value: stats.total_students, icon: Users, cardClass: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white', change: 'Terdaftar aktif' },
-    { label: 'Hadir Hari Ini', value: stats.present_today, icon: ClipboardCheck, cardClass: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]', change: 'Dari total siswa' },
-    { label: 'Terlambat', value: stats.late_today, icon: AlertTriangle, cardClass: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]', change: 'Hari ini' },
-    { label: 'Tingkat Kehadiran', value: `${stats.attendance_rate ?? 0}%`, icon: TrendingUp, cardClass: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white', change: 'Rata-rata 7 hari' },
+    { label: 'Total Siswa', value: stats.total_students, subtext: 'Terdaftar aktif', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
+    { label: 'Hadir Hari Ini', value: stats.present_today, subtext: 'Dari total siswa', icon: ClipboardCheck, bgColor: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Terlambat', value: stats.late_today, subtext: 'Hari ini', icon: AlertTriangle, bgColor: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Kehadiran', value: `${stats.attendance_rate ?? 0}%`, subtext: 'Rata-rata 7 hari', icon: TrendingUp, bgColor: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white' },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Page Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Ringkasan Hari Ini</h2>
+          <p className="text-sm font-semibold text-gray-500 mt-0.5">
+            {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </p>
+        </div>
+        <button
+          onClick={fetchDashboard}
+          className="nb-btn nb-btn-white py-2.5 px-4 text-xs"
+          disabled={loadingStats}
+        >
+          <RefreshCw size={14} className={loadingStats ? 'animate-spin-slow' : ''} />
+          Refresh
+        </button>
+      </div>
+
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {statCards.map((card) => (
-          <div key={card.label} className={`border-[2.5px] border-black p-5 rounded-lg shadow-[5px_5px_0_#0d0d0d] flex items-start justify-between gap-4 ${card.cardClass}`}>
-            <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-black uppercase tracking-wider opacity-80">{card.label}</div>
-              <div className="text-3xl font-extrabold tracking-tight mt-1 mb-1">{card.value}</div>
-              <div className="text-xs font-bold opacity-75">{card.change}</div>
-            </div>
-            <div className={`w-11 h-11 border-[2px] border-black shadow-[2px_2px_0_#0d0d0d] rounded-md flex items-center justify-center flex-shrink-0 ${card.iconBg}`}>
-              <card.icon size={20} />
-            </div>
-          </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+        {statCards.map(card => (
+          <StatCard key={card.label} {...card} />
         ))}
       </div>
 
       {/* AI Recommendation */}
       <AiRecommendationCard />
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
+      {/* Chart + Feed Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        <div className="xl:col-span-3">
           <AttendanceChart data={chartData} />
         </div>
-        <div>
+        <div className="xl:col-span-2">
           <LiveFeed initialFeed={recentFeed} />
         </div>
       </div>

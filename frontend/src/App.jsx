@@ -38,7 +38,7 @@ function Layout({ title, children }) {
       <Sidebar />
       <div className="flex-1 ml-64 flex flex-col min-h-screen">
         <Topbar title={title} />
-        <div className="flex-1 p-7">
+        <div className="flex-1 p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
           {children}
         </div>
       </div>
