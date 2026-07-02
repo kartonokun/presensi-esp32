@@ -4,13 +4,13 @@ import { id as idLocale } from 'date-fns/locale';
 import { Search, Filter, Download, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import api from '../lib/api';
 
-const STATUS_LABELS = { present: '✅ Hadir', late: '⚠️ Terlambat', excused: '📝 Izin' };
-const STATUS_CLASS = { present: 'badge-present', late: 'badge-late', excused: 'badge-excused' };
+const STATUS_LABELS = { present: 'HADIR', late: 'TERLAMBAT', excused: 'IZIN' };
+const STATUS_BADGES = { present: 'nb-badge-green', late: 'nb-badge-yellow', excused: 'nb-badge-cyan' };
 
 export default function AttendancePage() {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [records, setRecords]     = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [search, setSearch]       = useState('');
   const [dateFilter, setDateFilter] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [typeFilter, setTypeFilter] = useState('');
 
@@ -32,63 +32,62 @@ export default function AttendancePage() {
   };
 
   return (
-    <div className="page-content">
-      {/* Filter Bar */}
-      <div className="card" style={{ marginBottom: 24 }}>
-        <form onSubmit={handleSearch} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <div className="input-group" style={{ flex: '2 1 220px' }}>
-            <label className="input-label">Cari Siswa</label>
-            <div style={{ position: 'relative' }}>
-              <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+    <div className="space-y-6">
+      {/* Filter Card */}
+      <div className="nb-card p-5">
+        <form onSubmit={handleSearch} className="flex gap-4 flex-wrap items-end">
+          <div className="flex-1 min-w-[240px]">
+            <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">Cari Siswa</label>
+            <div className="relative">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
               <input
-                className="input"
-                style={{ paddingLeft: 38 }}
+                className="nb-input pl-10"
                 placeholder="Nama atau NISN..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
           </div>
-          <div className="input-group" style={{ flex: '1 1 160px' }}>
-            <label className="input-label">Tanggal</label>
+          <div className="w-[160px]">
+            <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">Tanggal</label>
             <input
               type="date"
-              className="input"
+              className="nb-input"
               value={dateFilter}
               onChange={e => setDateFilter(e.target.value)}
             />
           </div>
-          <div className="input-group" style={{ flex: '1 1 140px' }}>
-            <label className="input-label">Jenis</label>
-            <select className="input" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+          <div className="w-[140px]">
+            <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">Jenis</label>
+            <select className="nb-input cursor-pointer" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
               <option value="">Semua</option>
               <option value="in">Masuk</option>
               <option value="out">Pulang</option>
             </select>
           </div>
-          <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-end' }}>
+          <button type="submit" className="nb-btn nb-btn-primary py-2.5 px-5 text-sm h-[44.5px]">
             <Filter size={15} /> Filter
           </button>
         </form>
       </div>
 
-      {/* Table */}
-      <div className="card" style={{ padding: 0 }}>
-        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      {/* Table Card */}
+      <div className="nb-card overflow-hidden">
+        <div className="p-5 border-b-[2.5px] border-black flex justify-between items-center bg-[#faf6ef]">
           <div>
-            <div className="section-title">Data Absensi</div>
-            <div className="section-subtitle">{records.length} record ditemukan</div>
+            <div className="text-base font-extrabold text-[#0d0d0d]">Data Absensi</div>
+            <div className="text-xs font-bold text-gray-500">{records.length} record ditemukan</div>
           </div>
-          <button className="btn btn-secondary btn-sm">
-            <Download size={14} /> Export
+          <button className="nb-btn nb-btn-white py-2 px-3 text-xs">
+            <Download size={14} /> Export CSV
           </button>
         </div>
-        <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
-          <table>
+        <div className="overflow-x-auto">
+          <table className="nb-table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>Siswa</th>
+                <th className="w-16">No</th>
+                <th>Nama Siswa</th>
                 <th>Kelas</th>
                 <th>Jenis</th>
                 <th>Status</th>
@@ -98,31 +97,41 @@ export default function AttendancePage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Memuat data...</td></tr>
-              ) : records.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>Tidak ada data absensi</td></tr>
-              ) : records.map((r, i) => (
-                <tr key={r.id}>
-                  <td style={{ color: 'var(--text-muted)', fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>{i + 1}</td>
-                  <td className="td-primary">{r.student?.name ?? '-'}</td>
-                  <td>{r.student?.class_name ?? '-'}</td>
-                  <td>
-                    <span className={`badge ${r.type === 'in' ? 'badge-in' : 'badge-out'}`}>
-                      {r.type === 'in' ? <ArrowUpRight size={11} /> : <ArrowDownLeft size={11} />}
-                      {r.type === 'in' ? 'Masuk' : 'Pulang'}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`badge ${STATUS_CLASS[r.status]}`}>
-                      {STATUS_LABELS[r.status]}
-                    </span>
-                  </td>
-                  <td>{r.device?.location ?? '-'}</td>
-                  <td style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12 }}>
-                    {r.scanned_at ? format(new Date(r.scanned_at), 'dd MMM, HH:mm:ss', { locale: idLocale }) : '-'}
+                <tr>
+                  <td colSpan={7} className="text-center py-12 text-gray-400 font-bold">
+                    Memuat data kesiswaan...
                   </td>
                 </tr>
-              ))}
+              ) : records.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-12 text-gray-400 font-bold">
+                    Tidak ada log absensi terdeteksi
+                  </td>
+                </tr>
+              ) : (
+                records.map((r, i) => (
+                  <tr key={r.id}>
+                    <td className="font-mono font-bold text-gray-400 text-xs">{i + 1}</td>
+                    <td className="font-extrabold text-[#0d0d0d]">{r.student?.name ?? '-'}</td>
+                    <td className="font-bold">{r.student?.class_name ?? '-'}</td>
+                    <td>
+                      <span className={`nb-badge ${r.type === 'in' ? 'nb-badge-green' : 'nb-badge-blue'}`}>
+                        {r.type === 'in' ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
+                        {r.type === 'in' ? 'Masuk' : 'Pulang'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`nb-badge ${STATUS_BADGES[r.status]}`}>
+                        {STATUS_LABELS[r.status]}
+                      </span>
+                    </td>
+                    <td className="font-bold">{r.device?.location ?? '-'}</td>
+                    <td className="font-mono font-bold text-xs text-gray-500">
+                      {r.scanned_at ? format(new Date(r.scanned_at), 'dd MMM yyyy, HH:mm:ss', { locale: idLocale }) : '-'}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

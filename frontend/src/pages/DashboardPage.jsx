@@ -26,41 +26,41 @@ export default function DashboardPage() {
   }, []);
 
   const statCards = [
-    { label: 'Total Siswa', value: stats.total_students, icon: Users, color: 'violet', change: 'Terdaftar aktif' },
-    { label: 'Hadir Hari Ini', value: stats.present_today, icon: ClipboardCheck, color: 'emerald', change: 'Dari total siswa' },
-    { label: 'Terlambat', value: stats.late_today, icon: AlertTriangle, color: 'amber', change: 'Hari ini' },
-    { label: 'Tingkat Hadir', value: `${stats.attendance_rate ?? 0}%`, icon: TrendingUp, color: 'rose', change: '7 hari terakhir' },
+    { label: 'Total Siswa', value: stats.total_students, icon: Users, cardClass: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white', change: 'Terdaftar aktif' },
+    { label: 'Hadir Hari Ini', value: stats.present_today, icon: ClipboardCheck, cardClass: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]', change: 'Dari total siswa' },
+    { label: 'Terlambat', value: stats.late_today, icon: AlertTriangle, cardClass: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]', change: 'Hari ini' },
+    { label: 'Tingkat Kehadiran', value: `${stats.attendance_rate ?? 0}%`, icon: TrendingUp, cardClass: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white', change: 'Rata-rata 7 hari' },
   ];
 
   return (
-    <div className="page-content">
-      {/* Stats */}
-      <div className="stats-grid">
+    <div className="space-y-6">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {statCards.map((card) => (
-          <div key={card.label} className={`stat-card ${card.color}`}>
-            <div className="stat-info">
-              <h3>{card.label}</h3>
-              <div className="stat-value">{card.value}</div>
-              <div className="stat-change">{card.change}</div>
+          <div key={card.label} className={`border-[2.5px] border-black p-5 rounded-lg shadow-[5px_5px_0_#0d0d0d] flex items-start justify-between gap-4 ${card.cardClass}`}>
+            <div className="flex-1 min-w-0">
+              <div className="text-[11px] font-black uppercase tracking-wider opacity-80">{card.label}</div>
+              <div className="text-3xl font-extrabold tracking-tight mt-1 mb-1">{card.value}</div>
+              <div className="text-xs font-bold opacity-75">{card.change}</div>
             </div>
-            <div className={`stat-icon-wrapper ${card.color}`}>
-              <card.icon size={22} />
+            <div className={`w-11 h-11 border-[2px] border-black shadow-[2px_2px_0_#0d0d0d] rounded-md flex items-center justify-center flex-shrink-0 ${card.iconBg}`}>
+              <card.icon size={20} />
             </div>
           </div>
         ))}
       </div>
 
       {/* AI Recommendation */}
-      <div style={{ marginBottom: 24 }}>
-        <AiRecommendationCard />
-      </div>
+      <AiRecommendationCard />
 
       {/* Main Grid */}
-      <div className="dashboard-grid">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
           <AttendanceChart data={chartData} />
         </div>
-        <LiveFeed initialFeed={recentFeed} />
+        <div>
+          <LiveFeed initialFeed={recentFeed} />
+        </div>
       </div>
     </div>
   );

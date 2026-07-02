@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Brain, RefreshCw, Sparkles } from 'lucide-react';
+import { RefreshCw, Sparkles, AlertCircle } from 'lucide-react';
 import api from '../lib/api';
 
 export default function AiRecommendationCard() {
@@ -14,7 +14,7 @@ export default function AiRecommendationCard() {
       setRecommendation(res.data.recommendation);
       setLastUpdated(new Date());
     } catch (err) {
-      setRecommendation('Gagal memuat rekomendasi AI. Pastikan GEMINI_API_KEY sudah dikonfigurasi.');
+      setRecommendation('Gagal memuat rekomendasi AI. Pastikan GEMINI_API_KEY sudah dikonfigurasi di file .env.');
     } finally {
       setLoading(false);
     }
@@ -25,35 +25,37 @@ export default function AiRecommendationCard() {
   }, []);
 
   return (
-    <div className="ai-card">
-      <div className="ai-card-header">
-        <div className="ai-icon">
-          <Sparkles size={20} color="white" />
-        </div>
-        <div style={{ flex: 1 }}>
-          <div className="ai-card-title">Rekomendasi AI</div>
-          <div className="ai-card-sub">
-            {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Memuat analisis...'}
+    <div className="nb-card p-6 bg-[#6d28d9] text-white shadow-[6px_6px_0_#0d0d0d] border-[2.5px] border-black">
+      <div className="flex items-center justify-between mb-4 pb-3 border-b-2 border-black/30">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-[#facc15] border-[2.5px] border-black shadow-[3px_3px_0_#0d0d0d] flex items-center justify-center rounded-md">
+            <Sparkles size={20} color="#0d0d0d" />
+          </div>
+          <div>
+            <div className="text-base font-extrabold text-white">Analisis & Rekomendasi AI</div>
+            <div className="text-xs font-bold text-violet-200">
+              {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Membuat analisis kesiswaan...'}
+            </div>
           </div>
         </div>
         <button
-          className="btn btn-secondary btn-sm btn-icon"
+          className="nb-btn nb-btn-white py-2 px-3 text-xs"
           onClick={fetchRecommendation}
           disabled={loading}
           title="Refresh"
-          style={{ flexShrink: 0 }}
         >
-          <RefreshCw size={15} style={loading ? { animation: 'spin 0.8s linear infinite' } : {}} />
+          <RefreshCw size={14} className={loading ? 'animate-spin-slow' : ''} />
+          {loading ? 'Memuat...' : 'Refresh'}
         </button>
       </div>
 
       {loading ? (
-        <div className="ai-loading">
-          <div className="ai-spinner" />
-          <span>Gemini AI sedang menganalisis data kehadiran...</span>
+        <div className="flex items-center gap-3 py-4">
+          <div className="w-5 h-5 border-[3px] border-white/30 border-t-white rounded-full animate-spin-slow" />
+          <span className="text-sm font-semibold text-violet-100">Gemini AI sedang menganalisis data kehadiran...</span>
         </div>
       ) : (
-        <div className="ai-recommendation-text">
+        <div className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap bg-black/10 border-[2px] border-black p-4 rounded-md">
           {recommendation ?? 'Belum ada data yang cukup untuk dianalisis.'}
         </div>
       )}

@@ -1,8 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import {
-  LayoutDashboard, Users, ClipboardList, Brain, Settings, Wifi
-} from 'lucide-react';
+import { LayoutDashboard, Users, ClipboardList, Brain, Settings, Wifi } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
@@ -22,10 +21,10 @@ function NavItem({ to, icon: Icon, label }) {
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+        `flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm font-bold border-[2px] transition-all duration-100 ${
           isActive
-            ? 'bg-gradient-to-r from-violet-600/20 to-indigo-600/15 text-violet-400 border border-violet-600/15'
-            : 'text-slate-400 hover:bg-[#1c1c35] hover:text-white'
+            ? 'bg-[#6d28d9] text-white border-black shadow-[3px_3px_0_#000]'
+            : 'border-transparent text-[#0d0d0d] hover:bg-white hover:border-black hover:shadow-[3px_3px_0_#000]'
         }`
       }
     >
@@ -36,39 +35,46 @@ function NavItem({ to, icon: Icon, label }) {
 }
 
 export default function Sidebar() {
+  const { user } = useAuth();
   return (
-    <aside className="w-64 min-h-screen bg-[#111120] border-r border-white/[0.06] flex flex-col fixed top-0 left-0 z-[100]">
+    <aside className="w-64 min-h-screen bg-[#facc15] border-r-[2.5px] border-black flex flex-col fixed top-0 left-0 z-[100]">
       {/* Logo */}
-      <div className="px-5 py-6 border-b border-white/[0.06]">
+      <div className="px-5 py-5 border-b-[2.5px] border-black">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-[0_0_20px_rgba(124,58,237,0.35)] flex-shrink-0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          <div className="w-10 h-10 rounded-md bg-[#6d28d9] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center flex-shrink-0">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
           <div>
-            <div className="text-sm font-bold text-white">PresensiIoT</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Sistem Absensi Cerdas</div>
+            <div className="text-sm font-extrabold text-[#0d0d0d]">PresensiIoT</div>
+            <div className="text-[11px] font-semibold text-[#0d0d0d]/60">Sistem Absensi Cerdas</div>
           </div>
         </div>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 flex flex-col gap-1">
-        <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-widest px-2 py-1 mb-1">Menu Utama</span>
+        <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1">
+          Menu Utama
+        </span>
         {navItems.map(item => <NavItem key={item.to} {...item} />)}
 
-        <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-widest px-2 py-1 mb-1 mt-5">Sistem</span>
+        <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1 mt-6">
+          Sistem
+        </span>
         {navBottom.map(item => <NavItem key={item.to} {...item} />)}
       </nav>
 
       {/* User info */}
-      <div className="px-3 py-4 border-t border-white/[0.06]">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-white/[0.06] bg-[#0a0a12]/50">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">A</div>
+      <div className="px-3 py-4 border-t-[2.5px] border-black">
+        <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-white border-[2px] border-black shadow-[3px_3px_0_#000]">
+          <div className="w-8 h-8 rounded-md bg-[#6d28d9] border-[2px] border-black flex items-center justify-center text-xs font-black text-white flex-shrink-0">
+            {user?.name?.charAt(0).toUpperCase() ?? 'A'}
+          </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-semibold text-white truncate">Administrator</div>
-            <div className="text-[11px] text-slate-500 truncate">admin@sekolah.id</div>
+            <div className="text-xs font-extrabold text-[#0d0d0d] truncate">{user?.name ?? 'Administrator'}</div>
+            <div className="text-[11px] font-medium text-[#0d0d0d]/50 truncate">{user?.email ?? 'admin@sekolah.id'}</div>
           </div>
         </div>
       </div>

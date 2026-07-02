@@ -4,17 +4,12 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
     return (
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border-card)',
-        borderRadius: 'var(--radius-md)',
-        padding: '10px 14px',
-        fontSize: 13
-      }}>
-        <div style={{ color: 'var(--text-muted)', marginBottom: 4, fontSize: 11 }}>{label}</div>
+      <div className="bg-white border-[2.5px] border-black p-3 rounded-md shadow-[3px_3px_0_#000] text-xs font-bold">
+        <div className="text-gray-500 mb-1">{label}</div>
         {payload.map((p) => (
-          <div key={p.dataKey} style={{ color: p.color, fontWeight: 600 }}>
-            {p.name}: {p.value}
+          <div key={p.dataKey} style={{ color: p.stroke }} className="flex justify-between gap-4">
+            <span>{p.name}:</span>
+            <span>{p.value} Siswa</span>
           </div>
         ))}
       </div>
@@ -25,49 +20,41 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 export default function AttendanceChart({ data = [] }) {
   return (
-    <div className="card">
-      <div className="section-header">
+    <div className="nb-card p-5">
+      <div className="flex items-center justify-between mb-4">
         <div>
-          <div className="section-title">Tren Kehadiran (7 Hari)</div>
-          <div className="section-subtitle">Grafik absensi harian</div>
+          <div className="text-base font-extrabold text-[#0d0d0d]">Tren Kehadiran (7 Hari)</div>
+          <div className="text-xs font-semibold text-gray-500">Statistik absensi harian</div>
         </div>
       </div>
-      <div className="chart-wrapper">
+      <div className="h-[240px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-            <defs>
-              <linearGradient id="colorPresent" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--accent-emerald)" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="var(--accent-emerald)" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="colorLate" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="var(--accent-amber)" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="var(--accent-amber)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
-            <XAxis dataKey="date" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
-            <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 12 }} tickLine={false} axisLine={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e5dfd6" />
+            <XAxis dataKey="date" tick={{ fill: '#0d0d0d', fontSize: 11, fontWeight: 'bold' }} tickLine={false} axisLine={false} />
+            <YAxis tick={{ fill: '#0d0d0d', fontSize: 11, fontWeight: 'bold' }} tickLine={false} axisLine={false} />
             <Tooltip content={<CustomTooltip />} />
             <Area
               type="monotone"
               dataKey="present"
               name="Hadir"
-              stroke="var(--accent-emerald)"
-              strokeWidth={2}
-              fill="url(#colorPresent)"
-              dot={false}
-              activeDot={{ r: 5, fill: 'var(--accent-emerald)' }}
+              stroke="#10b981"
+              strokeWidth={3}
+              fill="#10b981"
+              fillOpacity={0.15}
+              dot={{ stroke: '#0d0d0d', strokeWidth: 2, r: 4, fill: '#10b981' }}
+              activeDot={{ stroke: '#0d0d0d', strokeWidth: 2, r: 6, fill: '#10b981' }}
             />
             <Area
               type="monotone"
               dataKey="late"
               name="Terlambat"
-              stroke="var(--accent-amber)"
-              strokeWidth={2}
-              fill="url(#colorLate)"
-              dot={false}
-              activeDot={{ r: 5, fill: 'var(--accent-amber)' }}
+              stroke="#f59e0b"
+              strokeWidth={3}
+              fill="#f59e0b"
+              fillOpacity={0.15}
+              dot={{ stroke: '#0d0d0d', strokeWidth: 2, r: 4, fill: '#f59e0b' }}
+              activeDot={{ stroke: '#0d0d0d', strokeWidth: 2, r: 6, fill: '#f59e0b' }}
             />
           </AreaChart>
         </ResponsiveContainer>
