@@ -52,9 +52,15 @@ class AppServiceProvider extends ServiceProvider
                 if ($teleToken = \App\Models\Setting::get('telegram_bot_token')) config(['services.telegram.bot_token' => $teleToken]);
                 if ($teleChat = \App\Models\Setting::get('telegram_chat_id')) config(['services.telegram.chat_id' => $teleChat]);
 
-                // Fonnte Settings
+                // WhatsApp Settings (Provider, Fonnte, WA Official)
+                $waProvider = \App\Models\Setting::get('wa_provider', 'fonnte');
+                config(['services.whatsapp.provider' => $waProvider]);
+
                 if ($fonnteToken = \App\Models\Setting::get('fonnte_token')) config(['services.fonnte.token' => $fonnteToken]);
                 if ($fonnteSender = \App\Models\Setting::get('fonnte_sender')) config(['services.fonnte.sender' => $fonnteSender]);
+
+                if ($waOfficialToken = \App\Models\Setting::get('wa_official_token')) config(['services.whatsapp.official_token' => $waOfficialToken]);
+                if ($waOfficialPhoneId = \App\Models\Setting::get('wa_official_phone_id')) config(['services.whatsapp.official_phone_id' => $waOfficialPhoneId]);
             }
         } catch (\Exception $e) {
             // Silently ignore if DB is not ready (e.g. during composer install or initial migrations)

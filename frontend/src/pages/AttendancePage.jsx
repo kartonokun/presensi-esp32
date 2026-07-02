@@ -9,9 +9,9 @@ const STATUS_LABELS = { present: 'HADIR', late: 'TERLAMBAT', excused: 'IZIN' };
 const STATUS_BADGES = { present: 'nb-badge-green', late: 'nb-badge-yellow', excused: 'nb-badge-cyan' };
 
 export default function AttendancePage() {
-  const [records, setRecords]       = useState([]);
-  const [loading, setLoading]       = useState(true);
-  const [search, setSearch]         = useState('');
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const [dateFilter, setDateFilter] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [typeFilter, setTypeFilter] = useState('');
   const [photoModal, setPhotoModal] = useState({ isOpen: false, url: '', title: '' });
@@ -39,30 +39,28 @@ export default function AttendancePage() {
       {/* Filter Card */}
       <div className="nb-card p-6">
         <div className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider mb-4">🔍 Filter & Pencarian</div>
-        <form onSubmit={handleSearch} className="flex gap-5 flex-wrap items-end">
+        <form onSubmit={handleSearch} className="flex gap-4 flex-wrap items-end">
           <div className="flex-1 min-w-[260px]">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Siswa</label>
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input className="nb-input pl-10 h-[44px]" placeholder="Nama atau NISN..." value={search} onChange={e => setSearch(e.target.value)} />
+              <input className="nb-input pl-11 h-[44px] w-full" placeholder="Nama atau NISN..." value={search} onChange={e => setSearch(e.target.value)} />
             </div>
           </div>
           <div className="w-[180px]">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Tanggal</label>
             <div className="relative">
-              <Calendar size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input type="date" className="nb-input pl-10 h-[44px]" value={dateFilter} onChange={e => setDateFilter(e.target.value)} />
+              <input type="date" className="nb-input pl-11 h-[44px] w-full" value={dateFilter} onChange={e => setDateFilter(e.target.value)} />
             </div>
           </div>
           <div className="w-[150px]">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Jenis</label>
-            <select className="nb-input h-[44px] cursor-pointer" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+            <select className="nb-input h-[44px] cursor-pointer w-full" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
               <option value="">Semua</option>
               <option value="in">Masuk</option>
               <option value="out">Pulang</option>
             </select>
           </div>
-          <button type="submit" className="nb-btn nb-btn-primary nb-btn-sm">
+          <button type="submit" className="nb-btn nb-btn-primary nb-btn-sm h-[44px]">
             <Filter size={14} /> Filter
           </button>
         </form>
@@ -130,7 +128,7 @@ export default function AttendancePage() {
                   <td><span className={`nb-badge text-[10px] ${STATUS_BADGES[r.status]}`}>{STATUS_LABELS[r.status]}</span></td>
                   <td>
                     {r.photo_url ? (
-                      <button 
+                      <button
                         onClick={() => setPhotoModal({ isOpen: true, url: r.photo_url, title: `Foto ${r.student?.name} (${r.type === 'in' ? 'Masuk' : 'Pulang'})` })}
                         className="w-8 h-8 rounded border-2 border-black bg-white hover:bg-[#ffed4a] hover:-translate-y-0.5 hover:shadow-[2px_2px_0_#0d0d0d] transition-all flex items-center justify-center text-black"
                         title="Lihat Foto Absen"
@@ -155,27 +153,27 @@ export default function AttendancePage() {
       {/* Photo Modal */}
       {photoModal.isOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div 
+          <div
             className="fixed inset-0"
             onClick={() => setPhotoModal({ ...photoModal, isOpen: false })}
           />
-          
+
           <div className="bg-[#f2ede4] w-full max-w-xl border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between p-4 border-b-[3px] border-black bg-white flex-shrink-0">
               <h3 className="text-lg font-black text-[#0d0d0d]">{photoModal.title}</h3>
-              <button 
+              <button
                 onClick={() => setPhotoModal({ ...photoModal, isOpen: false })}
                 className="w-8 h-8 flex items-center justify-center border-2 border-transparent hover:border-black hover:bg-gray-100 rounded-md transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
-            
+
             <div className="p-6 overflow-y-auto flex-1 bg-[#e5dfd6]">
               <div className="w-full bg-black border-[3px] border-black rounded-xl overflow-hidden shadow-[4px_4px_0_#000]">
-                <img 
-                  src={photoModal.url} 
-                  alt="Bukti Kehadiran" 
+                <img
+                  src={photoModal.url}
+                  alt="Bukti Kehadiran"
                   className="w-full h-auto max-h-[60vh] object-contain"
                   onError={(e) => { e.target.src = 'https://placehold.co/600x400/eeeeee/999999?text=Gambar+Tidak+Ditemukan'; }}
                 />

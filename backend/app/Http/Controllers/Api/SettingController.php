@@ -47,14 +47,23 @@ class SettingController extends Controller
      * group    → which integration group
      */
     private const API_KEYS = [
-        // WhatsApp (Fonnte)
-        ['key' => 'fonnte_token',          'label' => 'Fonnte Token',          'group' => 'whatsapp', 'desc' => 'Dapatkan token dari panel.fonnte.com > Device'],
-        ['key' => 'fonnte_sender',         'label' => 'Nomor Pengirim WA',     'group' => 'whatsapp', 'desc' => 'Nomor WhatsApp Anda yang terdaftar di Fonnte'],
+        // WhatsApp Provider
+        ['key' => 'wa_provider',            'label' => 'WhatsApp Provider',     'group' => 'whatsapp', 'secret' => false, 'type' => 'select', 'options' => ['fonnte' => 'Fonnte (Pihak Ketiga)', 'official' => 'WA Official (Meta Cloud API)'], 'desc' => 'Pilih layanan pengiriman pesan WhatsApp'],
+        // Fonnte
+        ['key' => 'fonnte_token',           'label' => 'Fonnte Token',          'group' => 'whatsapp', 'desc' => 'Dapatkan token dari panel.fonnte.com > Device', 'provider' => 'fonnte'],
+        ['key' => 'fonnte_sender',          'label' => 'Nomor Pengirim WA',     'group' => 'whatsapp', 'desc' => 'Nomor WhatsApp Anda yang terdaftar di Fonnte', 'provider' => 'fonnte'],
+        // WA Official (Meta Cloud API)
+        ['key' => 'wa_official_token',      'label' => 'WA Cloud API Token',    'group' => 'whatsapp', 'desc' => 'Permanent token dari Meta Business Suite > WhatsApp > API Setup', 'provider' => 'official'],
+        ['key' => 'wa_official_phone_id',   'label' => 'Phone Number ID',       'group' => 'whatsapp', 'desc' => 'ID nomor telepon bisnis dari dashboard Meta', 'provider' => 'official'],
         // Telegram
         ['key' => 'telegram_bot_token',    'label' => 'Telegram Bot Token',    'group' => 'telegram', 'desc' => 'Token bot dari @BotFather'],
         ['key' => 'telegram_chat_id',      'label' => 'Telegram Chat ID',      'group' => 'telegram', 'desc' => 'ID User/Grup tujuan untuk menerima notifikasi absensi'],
         // Gemini AI
         ['key' => 'gemini_api_key',        'label' => 'Gemini API Key',        'group' => 'ai',       'desc' => 'Dapatkan secara gratis dari aistudio.google.com/app/apikey'],
+        // Security / CAPTCHA
+        ['key' => 'captcha_provider',       'label' => 'Provider CAPTCHA',      'group' => 'security', 'secret' => false, 'type' => 'select', 'options' => ['none' => 'Nonaktifkan', 'recaptcha' => 'Google reCAPTCHA v2', 'turnstile' => 'Cloudflare Turnstile'], 'desc' => 'Amankan halaman login dari bot'],
+        ['key' => 'captcha_site_key',       'label' => 'Site Key / Public Key', 'group' => 'security', 'secret' => false, 'desc' => 'Kunci publik untuk frontend'],
+        ['key' => 'captcha_secret_key',     'label' => 'Secret Key',            'group' => 'security', 'desc' => 'Kunci rahasia untuk validasi backend'],
         // Email SMTP & Resend
         ['key' => 'mail_provider',         'label' => 'Email Provider',        'group' => 'email', 'secret' => false, 'type' => 'select', 'options' => ['smtp' => 'SMTP Biasa', 'resend' => 'Resend.com'], 'desc' => 'Pilih provider pengiriman email'],
         ['key' => 'resend_api_key',        'label' => 'Resend API Key',        'group' => 'email', 'desc' => 'Masukkan API Key dari resend.com'],
@@ -81,6 +90,7 @@ class SettingController extends Controller
                 'desc'      => $field['desc'] ?? '',
                 'type'      => $field['type'] ?? 'text',
                 'options'   => $field['options'] ?? null,
+                'provider'  => $field['provider'] ?? null,
                 'is_secret' => $isSecret,
                 'is_set'    => (bool) Setting::where('key', $field['key'])->whereNotNull('value')->exists(),
                 // For secret fields: return masked value. For non-secret: return plain value.
@@ -116,5 +126,18 @@ class SettingController extends Controller
         }
 
         return response()->json(['message' => 'Kunci API berhasil disimpan dan dienkripsi.']);
+    }
+
+    /**
+     * GET /api/settings/public
+     * Returns public configuration like school name and CAPTCHA setup
+     */
+    public function publicConfig()
+    {
+        return response()->json([
+            'school_name'      => Setting::get('school_name', 'Sistem Absensi'),
+            'captcha_provider' => Setting::get('captcha_provider', 'none'),
+            'captcha_site_key' => Setting::get('captcha_site_key', ''),
+        ]);
     }
 }

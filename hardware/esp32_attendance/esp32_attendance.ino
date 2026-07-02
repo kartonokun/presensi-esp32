@@ -19,10 +19,15 @@
 #include <HTTPClient.h>
 
 // --- KONFIGURASI WIFI & SERVER ---
-const char* ssid = "NAMA_WIFI_ANDA";
-const char* password = "PASSWORD_WIFI_ANDA";
-const char* serverUrl = "http://192.168.1.100:8000/api/attendance/scan"; // Sesuaikan dengan IP Server Laravel Anda
-const char* deviceToken = "presensi-key-12345"; // Harus sama dengan REVERB_APP_KEY/Device Token di DB
+const char* ssid = "15";
+const char* password = "Kartono@";
+
+// PENTING: Gunakan IP laptop Anda di jaringan lokal (bukan 0.0.0.0 dan bukan localhost).
+// Jalankan backend dengan: php artisan serve --host=0.0.0.0 --port=8000
+// Lalu ganti IP di bawah dengan IP laptop Anda (cek dengan: ipconfig | findstr IPv4)
+// Contoh: "http://192.168.2.122:8000/api/attendance/scan"
+const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
+const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama dengan token Device di DB
 
 // --- PINOUT HARDWARE ---
 #define SS_PIN    5

@@ -6,16 +6,6 @@ import AiRecommendationCard from '../components/AiRecommendationCard';
 import Skeleton from '../components/Skeleton';
 import api from '../lib/api';
 
-const CHART_PLACEHOLDER = [
-  { date: 'Sen', present: 28, late: 4 },
-  { date: 'Sel', present: 31, late: 2 },
-  { date: 'Rab', present: 26, late: 6 },
-  { date: 'Kam', present: 33, late: 1 },
-  { date: 'Jum', present: 30, late: 3 },
-  { date: 'Sab', present: 20, late: 2 },
-  { date: 'Min', present: 0, late: 0 },
-];
-
 function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
   return (
     <div className={`border-[2.5px] border-black rounded-lg shadow-[5px_5px_0_#0d0d0d] p-6 flex items-start justify-between gap-4 ${bgColor}`}>
@@ -34,7 +24,7 @@ function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
 export default function DashboardPage() {
   const [stats, setStats] = useState({ total_students: 0, present_today: 0, late_today: 0, attendance_rate: 0 });
   const [recentFeed, setRecentFeed] = useState([]);
-  const [chartData, setChartData] = useState(CHART_PLACEHOLDER);
+  const [chartData, setChartData] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
 
   const fetchDashboard = () => {
@@ -42,9 +32,11 @@ export default function DashboardPage() {
     Promise.all([
       api.get('/dashboard/stats').catch(() => ({ data: {} })),
       api.get('/attendance/today').catch(() => ({ data: { data: [] } })),
-    ]).then(([statsRes, feedRes]) => {
+      api.get('/dashboard/trend').catch(() => ({ data: [] })),
+    ]).then(([statsRes, feedRes, trendRes]) => {
       setStats(statsRes.data);
       setRecentFeed(feedRes.data.data ?? []);
+      setChartData(trendRes.data ?? []);
     }).finally(() => setLoadingStats(false));
   };
 

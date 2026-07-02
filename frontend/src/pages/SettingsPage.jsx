@@ -287,14 +287,19 @@ export default function SettingsPage() {
             {Object.entries(groupedKeys).map(([group, keys]) => (
               <div key={group} className="space-y-4">
                 <h4 className="text-sm font-black uppercase tracking-wider text-[#0d0d0d] border-b-2 border-black pb-2">
-                  {group === 'whatsapp' ? 'Fonnte (WhatsApp)' :
+                  {group === 'whatsapp' ? 'WhatsApp Integrasi' :
                    group === 'telegram' ? 'Telegram Bot' :
                    group === 'ai' ? 'Gemini AI' :
-                   group === 'email' ? 'SMTP Email' : group}
+                   group === 'email' ? 'Email Layanan' : 
+                   group === 'security' ? 'Keamanan (CAPTCHA)' : group}
                 </h4>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {keys.map((item) => {
                     // Logic to hide/show fields based on selected provider
+                    if (item.group === 'whatsapp' && item.key !== 'wa_provider') {
+                      const provider = keyInputValues['wa_provider'] || 'fonnte';
+                      if (item.provider && item.provider !== provider) return null;
+                    }
                     if (item.group === 'email') {
                       const provider = keyInputValues['mail_provider'] || 'smtp';
                       // Always show provider dropdown, and the 'from' fields
@@ -302,6 +307,10 @@ export default function SettingsPage() {
                         if (provider === 'resend' && !item.key.startsWith('resend_')) return null;
                         if (provider === 'smtp' && item.key.startsWith('resend_')) return null;
                       }
+                    }
+                    if (item.group === 'security' && item.key !== 'captcha_provider') {
+                      const provider = keyInputValues['captcha_provider'] || 'none';
+                      if (provider === 'none') return null;
                     }
                     
                     return (

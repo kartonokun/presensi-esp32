@@ -1,15 +1,39 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Trash2, Phone, Users } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2 } from 'lucide-react';
 import api from '../lib/api';
+import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import Skeleton from '../components/Skeleton';
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
-  const [loading, setLoading]   = useState(true);
-  const [search, setSearch]     = useState('');
-  const { addToast }            = useToast();
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const { addToast } = useToast();
+
+  // Form Modal state
+  const [formModal, setFormModal] = useState({
+    isOpen: false,
+    mode: 'add', // 'add' or 'edit'
+    studentId: null,
+    formData: {
+      name: '',
+      nisn: '',
+      class_name: '',
+      rfid_uid: '',
+      parent_whatsapp: '',
+    },
+    errors: {}
+  });
+
+  // Import CSV Modal state
+  const [importModal, setImportModal] = useState({
+    isOpen: false,
+    file: null,
+    importing: false,
+    failedRows: []
+  });
 
   // Confirm Modal state
   const [deleteModal, setDeleteModal] = useState({
@@ -28,7 +52,91 @@ export default function StudentsPage() {
 
   useEffect(() => { fetchStudents(); }, []);
 
+  // Listen for unregistered RFID card taps when modal is open to fill UID automatically
+  useEffect(() => {
+    if (!formModal.isOpen) return;
+
+    const channel = echo.channel('attendance');
+
+    channel.listen('.unregistered.scanned', (event) => {
+      setFormModal(prev => ({
+        ...prev,
+        formData: {
+          ...prev.formData,
+          rfid_uid: event.rfid_uid
+        }
+      }));
+      addToast({
+        type: 'success',
+        title: 'Kartu Terdeteksi!',
+        message: `RFID UID ${event.rfid_uid} otomatis dimasukkan.`
+      });
+    });
+
+    return () => {
+      echo.leaveChannel('attendance');
+    };
+  }, [formModal.isOpen]);
+
   const handleSearch = (e) => { e.preventDefault(); fetchStudents(); };
+
+  // CRUD actions
+  const openAddModal = () => {
+    setFormModal({
+      isOpen: true,
+      mode: 'add',
+      studentId: null,
+      formData: { name: '', nisn: '', class_name: '', rfid_uid: '', parent_whatsapp: '' },
+      errors: {}
+    });
+  };
+
+  const openEditModal = (student) => {
+    setFormModal({
+      isOpen: true,
+      mode: 'edit',
+      studentId: student.id,
+      formData: {
+        name: student.name || '',
+        nisn: student.nisn || '',
+        class_name: student.class_name || '',
+        rfid_uid: student.rfid_uid || '',
+        parent_whatsapp: student.parent_whatsapp || '',
+      },
+      errors: {}
+    });
+  };
+
+  const handleFormChange = (e) => {
+    const { name, value } = e.target;
+    setFormModal(prev => ({
+      ...prev,
+      formData: { ...prev.formData, [name]: value }
+    }));
+  };
+
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+    const { mode, studentId, formData } = formModal;
+
+    try {
+      if (mode === 'add') {
+        await api.post('/students', formData);
+        addToast({ type: 'success', title: 'Berhasil', message: `Data ${formData.name} berhasil ditambahkan.` });
+      } else {
+        await api.put(`/students/${studentId}`, formData);
+        addToast({ type: 'success', title: 'Berhasil', message: `Data ${formData.name} berhasil diperbarui.` });
+      }
+      setFormModal(prev => ({ ...prev, isOpen: false }));
+      fetchStudents();
+    } catch (err) {
+      if (err.response && err.response.data && err.response.data.errors) {
+        setFormModal(prev => ({ ...prev, errors: err.response.data.errors }));
+      } else {
+        addToast({ type: 'error', title: 'Gagal', message: 'Terjadi kesalahan sistem.' });
+      }
+    }
+  };
 
   const openDeleteModal = (id, name) => {
     setDeleteModal({
@@ -50,30 +158,83 @@ export default function StudentsPage() {
     }
   };
 
+  // CSV Import actions
+  const downloadTemplate = () => {
+    const baseURL = api.defaults.baseURL || 'http://localhost:8000/api';
+    window.open(`${baseURL}/students/template/download`, '_blank');
+  };
+
+  const handleCsvImport = async (e) => {
+    e.preventDefault();
+    if (!importModal.file) return;
+
+    setImportModal(prev => ({ ...prev, importing: true, failedRows: [] }));
+    const formData = new FormData();
+    formData.append('file', importModal.file);
+
+    try {
+      const res = await api.post('/students/import', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      addToast({ type: 'success', title: 'Berhasil', message: res.data.message });
+
+      if (res.data.failed && res.data.failed.length > 0) {
+        setImportModal(prev => ({ ...prev, failedRows: res.data.failed }));
+      } else {
+        setImportModal(prev => ({ ...prev, isOpen: false }));
+      }
+      fetchStudents();
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal mengimpor file CSV.';
+      addToast({ type: 'error', title: 'Gagal', message: msg });
+    } finally {
+      setImportModal(prev => ({ ...prev, importing: false }));
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Manajemen Siswa</h2>
           <p className="text-sm font-semibold text-gray-500 mt-0.5">Kelola data siswa, RFID UID, dan informasi orang tua</p>
         </div>
-        <button className="nb-btn nb-btn-primary nb-btn-md">
-          <Plus size={15} /> Tambah Siswa
-        </button>
+
+        <div className="flex gap-3 text-sm">
+          <button
+            onClick={downloadTemplate}
+            className="nb-btn border-2 border-black bg-white hover:bg-gray-100 text-black flex items-center gap-2 px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] active:translate-y-0.5 active:shadow-[1px_1px_0_#0d0d0d]"
+          >
+            <Download size={15} /> Unduh Template CSV
+          </button>
+
+          <button
+            onClick={() => setImportModal({ isOpen: true, file: null, importing: false, failedRows: [] })}
+            className="nb-btn border-2 border-black bg-[#ffed4a] hover:bg-[#ffe70f] text-black flex items-center gap-2 px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] active:translate-y-0.5 active:shadow-[1px_1px_0_#0d0d0d]"
+          >
+            <Upload size={15} /> Import CSV
+          </button>
+
+          <button
+            onClick={openAddModal}
+            className="nb-btn nb-btn-primary nb-btn-md"
+          >
+            <Plus size={15} /> Tambah Siswa
+          </button>
+        </div>
       </div>
 
       {/* Search Card */}
       <div className="nb-card p-6">
-        <form onSubmit={handleSearch} className="flex gap-5 items-end">
+        <form onSubmit={handleSearch} className="flex gap-4 items-end flex-wrap">
           <div className="flex-1 min-w-[280px]">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Siswa</label>
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input className="nb-input pl-10 h-[44px]" placeholder="Nama, NISN, atau kelas..." value={search} onChange={e => setSearch(e.target.value)} />
+              <input className="nb-input pl-11 h-[44px] w-full" placeholder="Nama, NISN, atau kelas..." value={search} onChange={e => setSearch(e.target.value)} />
             </div>
           </div>
-          <button type="submit" className="nb-btn nb-btn-white nb-btn-sm">
+          <button type="submit" className="nb-btn nb-btn-white nb-btn-sm h-[44px]">
             <Search size={14} /> Cari
           </button>
         </form>
@@ -119,7 +280,7 @@ export default function StudentsPage() {
                       <p className="text-gray-500 font-bold text-sm max-w-sm mb-6">
                         Data siswa masih kosong. Silakan tambah data siswa untuk mulai merekam absensi menggunakan kartu RFID.
                       </p>
-                      <button className="nb-btn nb-btn-primary nb-btn-xl">
+                      <button onClick={openAddModal} className="nb-btn nb-btn-primary nb-btn-xl">
                         <Plus size={18} /> Tambah Data Siswa
                       </button>
                     </div>
@@ -138,7 +299,7 @@ export default function StudentsPage() {
                   </td>
                   <td className="font-mono font-bold text-xs">{s.nisn}</td>
                   <td><span className="nb-badge nb-badge-violet text-[10px]">{s.class_name}</span></td>
-                  <td className="font-mono font-bold text-xs text-[#6d28d9]">{s.rfid_uid}</td>
+                  <td className="font-mono font-bold text-xs text-[#6d28d9]">{s.rfid_uid || '-'}</td>
                   <td>
                     <div className="flex items-center gap-1.5 font-bold text-sm">
                       <Phone size={13} className="text-gray-400" />
@@ -147,7 +308,7 @@ export default function StudentsPage() {
                   </td>
                   <td>
                     <div className="flex gap-2 justify-center">
-                      <button className="nb-btn nb-btn-white nb-btn-icon-sm" title="Edit"><Edit2 size={13} /></button>
+                      <button onClick={() => openEditModal(s)} className="nb-btn nb-btn-white nb-btn-icon-sm" title="Edit"><Edit2 size={13} /></button>
                       <button className="nb-btn nb-btn-rose nb-btn-icon-sm" title="Hapus" onClick={() => openDeleteModal(s.id, s.name)}><Trash2 size={13} /></button>
                     </div>
                   </td>
@@ -158,6 +319,191 @@ export default function StudentsPage() {
         </div>
       </div>
 
+      {/* Add / Edit Form Modal */}
+      {formModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0" onClick={() => setFormModal(prev => ({ ...prev, isOpen: false }))} />
+
+          <div className="bg-[#f2ede4] w-full max-w-lg border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white">
+              <h3 className="text-xl font-black text-[#0d0d0d]">
+                {formModal.mode === 'add' ? 'Tambah Siswa Baru' : 'Edit Data Siswa'}
+              </h3>
+              <button
+                onClick={() => setFormModal(prev => ({ ...prev, isOpen: false }))}
+                className="w-8 h-8 flex items-center justify-center border-2 border-transparent hover:border-black hover:bg-gray-100 rounded-md transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleFormSubmit} className="p-6 space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Nama Lengkap</label>
+                <input
+                  type="text"
+                  name="name"
+                  value={formModal.formData.name}
+                  onChange={handleFormChange}
+                  className={`nb-input w-full ${formModal.errors.name ? 'border-[#ef4444]' : ''}`}
+                  placeholder="Contoh: Budi Santoso"
+                />
+                {formModal.errors.name && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.name[0]}</p>}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">NISN</label>
+                  <input
+                    type="text"
+                    name="nisn"
+                    value={formModal.formData.nisn}
+                    onChange={handleFormChange}
+                    className={`nb-input w-full ${formModal.errors.nisn ? 'border-[#ef4444]' : ''}`}
+                    placeholder="10 digit angka"
+                  />
+                  {formModal.errors.nisn && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.nisn[0]}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Kelas</label>
+                  <input
+                    type="text"
+                    name="class_name"
+                    value={formModal.formData.class_name}
+                    onChange={handleFormChange}
+                    className={`nb-input w-full ${formModal.errors.class_name ? 'border-[#ef4444]' : ''}`}
+                    placeholder="Contoh: XII-RPL-1"
+                  />
+                  {formModal.errors.class_name && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.class_name[0]}</p>}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 flex justify-between items-center">
+                  <span>RFID UID (Opsional)</span>
+                  <span className="text-[9px] font-black bg-[#84cc16] text-[#0d0d0d] px-1.5 py-0.5 rounded border border-black animate-pulse">
+                    📡 WebSockets Aktif
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  name="rfid_uid"
+                  value={formModal.formData.rfid_uid}
+                  onChange={handleFormChange}
+                  className={`nb-input w-full font-mono ${formModal.errors.rfid_uid ? 'border-[#ef4444]' : ''}`}
+                  placeholder="Contoh: A1B2C3D4 (Atau tap kartu ke alat)"
+                />
+                <p className="text-[10px] font-bold text-gray-500 mt-1">
+                  💡 *Tip:* Tempelkan kartu RFID yang belum terdaftar ke reader untuk membaca UID otomatis.
+                </p>
+                {formModal.errors.rfid_uid && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.rfid_uid[0]}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">WhatsApp Orang Tua (Opsional)</label>
+                <input
+                  type="text"
+                  name="parent_whatsapp"
+                  value={formModal.formData.parent_whatsapp}
+                  onChange={handleFormChange}
+                  className={`nb-input w-full ${formModal.errors.parent_whatsapp ? 'border-[#ef4444]' : ''}`}
+                  placeholder="Contoh: 6281234567890"
+                />
+                {formModal.errors.parent_whatsapp && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.parent_whatsapp[0]}</p>}
+              </div>
+
+              <div className="pt-4 border-t-[2.5px] border-black flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormModal(prev => ({ ...prev, isOpen: false }))}
+                  className="nb-btn border-2 border-black bg-white hover:bg-gray-100 text-black text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="nb-btn nb-btn-primary text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d]"
+                >
+                  Simpan Data
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Import CSV Modal */}
+      {importModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0" onClick={() => !importModal.importing && setImportModal(prev => ({ ...prev, isOpen: false }))} />
+
+          <div className="bg-[#f2ede4] w-full max-w-lg border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]">
+            <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white flex-shrink-0">
+              <h3 className="text-xl font-black text-[#0d0d0d]">Import Siswa dari CSV</h3>
+              <button
+                disabled={importModal.importing}
+                onClick={() => setImportModal(prev => ({ ...prev, isOpen: false }))}
+                className="w-8 h-8 flex items-center justify-center border-2 border-transparent hover:border-black hover:bg-gray-100 rounded-md transition-colors disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCsvImport} className="p-6 flex-1 overflow-y-auto space-y-5 flex flex-col">
+              <div className="p-4 bg-[#ffe70f]/20 border-[2px] border-black rounded-xl text-xs font-bold text-gray-700 leading-relaxed">
+                💡 **Petunjuk:** Unduh template terlebih dahulu, isi dengan data siswa, pastikan kolom NISN tidak duplikat di database, lalu unggah kembali. Kolom RFID & No WA bersifat opsional.
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 block">Pilih Berkas CSV</label>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  disabled={importModal.importing}
+                  onChange={(e) => setImportModal(prev => ({ ...prev, file: e.target.files[0] }))}
+                  className="w-full text-sm font-bold file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-2 file:border-black file:text-xs file:font-black file:bg-white file:hover:bg-gray-50 file:cursor-pointer"
+                />
+              </div>
+
+              {importModal.failedRows.length > 0 && (
+                <div className="space-y-2 flex-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#ef4444] block">Baris Gagal di-Import ({importModal.failedRows.length})</label>
+                  <div className="bg-white border-2 border-black rounded-xl p-3 max-h-40 overflow-y-auto font-mono text-[11px] text-[#ef4444] space-y-1">
+                    {importModal.failedRows.map((err, idx) => (
+                      <div key={idx}>⚠️ {err}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-4 border-t-[2.5px] border-black flex justify-end gap-3 flex-shrink-0">
+                <button
+                  type="button"
+                  disabled={importModal.importing}
+                  onClick={() => setImportModal(prev => ({ ...prev, isOpen: false }))}
+                  className="nb-btn border-2 border-black bg-white hover:bg-gray-100 text-black text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={importModal.importing || !importModal.file}
+                  className="nb-btn nb-btn-primary text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] flex items-center gap-2"
+                >
+                  {importModal.importing ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      Memproses...
+                    </>
+                  ) : 'Mulai Import'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
       <ConfirmModal
         isOpen={deleteModal.isOpen}
         onClose={() => setDeleteModal({ ...deleteModal, isOpen: false })}

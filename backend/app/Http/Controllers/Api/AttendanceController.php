@@ -23,6 +23,7 @@ class AttendanceController extends Controller
         $student = Student::where('rfid_uid', $request->rfid_uid)->first();
         
         if (!$student) {
+            broadcast(new \App\Events\UnregisteredCardScanned($request->rfid_uid))->toOthers();
             return response()->json(['status' => 'failed', 'message' => 'Kartu tidak terdaftar'], 404);
         }
         

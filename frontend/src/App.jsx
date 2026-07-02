@@ -10,6 +10,7 @@ import StudentsPage from './pages/StudentsPage';
 import AiAnalyticsPage from './pages/AiAnalyticsPage';
 import DevicesPage from './pages/DevicesPage';
 import SettingsPage from './pages/SettingsPage';
+import UsersPage from './pages/UsersPage';
 import ConfirmModal from './components/ConfirmModal';
 import { Loader2, LogOut } from 'lucide-react';
 import DisplayPage from './pages/DisplayPage';
@@ -111,6 +112,7 @@ function AppRoutes() {
       <Route path="/students" element={<ProtectedRoute title="Manajemen Siswa"><StudentsPage /></ProtectedRoute>} />
       <Route path="/ai-analytics" element={<ProtectedRoute title="Analitik AI"><AiAnalyticsPage /></ProtectedRoute>} />
       <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><DevicesPage /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute title="Manajemen Pengguna"><UsersPage /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute title="Pengaturan"><SettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

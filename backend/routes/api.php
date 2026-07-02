@@ -30,12 +30,24 @@ Route::get('/public/devices', function () {
     return response()->json(\App\Models\Device::select('id', 'name', 'location')->get());
 });
 
-// React Dashboard routes (for simplification in MVP, no Auth on these read endpoints)
-Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
-Route::get('/attendance/today', [DashboardController::class, 'today']);
-Route::get('/attendance', [DashboardController::class, 'attendance']);
-Route::get('/students', [DashboardController::class, 'students']);
-Route::delete('/students/{id}', [DashboardController::class, 'deleteStudent']);
+// Dashboard & Management Routes (Secured)
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+    Route::get('/attendance/today', [DashboardController::class, 'today']);
+    Route::get('/attendance', [DashboardController::class, 'attendance']);
+    Route::get('/dashboard/trend', [DashboardController::class, 'attendanceTrend']);
+    
+    Route::get('/students', [DashboardController::class, 'students']);
+    Route::post('/students', [DashboardController::class, 'store']);
+    Route::put('/students/{id}', [DashboardController::class, 'update']);
+    Route::delete('/students/{id}', [DashboardController::class, 'deleteStudent']);
+    Route::get('/students/template/download', [DashboardController::class, 'downloadTemplate']);
+    Route::post('/students/import', [DashboardController::class, 'importCsv']);
+    
+    // Users Management
+    Route::apiResource('users', \App\Http\Controllers\Api\UserController::class)->except(['show']);
+});
+
 Route::get('/ai/recommendation', [AiController::class, 'getRecommendation']);
 
 // Devices CRUD
@@ -47,7 +59,10 @@ Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
 
 // Settings
 use App\Http\Controllers\Api\SettingController;
-Route::get('/settings', [SettingController::class, 'index']);
-Route::post('/settings', [SettingController::class, 'update']);
-Route::get('/settings/api-keys', [SettingController::class, 'apiKeys']);
-Route::post('/settings/api-keys', [SettingController::class, 'updateApiKeys']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/settings', [SettingController::class, 'index']);
+    Route::post('/settings', [SettingController::class, 'update']);
+    Route::get('/settings/api-keys', [SettingController::class, 'apiKeys']);
+    Route::post('/settings/api-keys', [SettingController::class, 'updateApiKeys']);
+});
+Route::get('/settings/public', [SettingController::class, 'publicConfig']);

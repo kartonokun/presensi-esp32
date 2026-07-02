@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Http;
 
 class AuthController extends Controller
 {
@@ -17,6 +19,38 @@ class AuthController extends Controller
             'email'    => 'required|email',
             'password' => 'required|string|min:6',
         ]);
+
+        // Captcha Validation
+        $captchaProvider = Setting::get('captcha_provider', 'none');
+        if ($captchaProvider !== 'none') {
+            $token = $request->input('captcha_token');
+            if (!$token) {
+                throw ValidationException::withMessages(['captcha' => 'Verifikasi CAPTCHA diperlukan.']);
+            }
+
+            $secretKey = Setting::get('captcha_secret_key');
+            $isValid = false;
+
+            if ($captchaProvider === 'recaptcha') {
+                $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+                    'secret'   => $secretKey,
+                    'response' => $token,
+                    'remoteip' => $request->ip()
+                ]);
+                $isValid = $response->json('success') ?? false;
+            } elseif ($captchaProvider === 'turnstile') {
+                $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                    'secret'   => $secretKey,
+                    'response' => $token,
+                    'remoteip' => $request->ip()
+                ]);
+                $isValid = $response->json('success') ?? false;
+            }
+
+            if (!$isValid) {
+                throw ValidationException::withMessages(['captcha' => 'Verifikasi CAPTCHA gagal.']);
+            }
+        }
 
         if (!Auth::attempt($request->only('email', 'password'))) {
             throw ValidationException::withMessages([

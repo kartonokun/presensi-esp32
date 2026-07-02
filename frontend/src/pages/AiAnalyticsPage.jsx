@@ -32,7 +32,7 @@ export default function AiAnalyticsPage() {
       setInsights(res.data.insights ?? {});
       setLastUpdated(new Date());
     } catch {
-      setRecommendation('Gagal memuat analisis. Pastikan GEMINI_API_KEY sudah dikonfigurasi di file .env backend.');
+      setRecommendation('Gagal memuat analisis. Silakan periksa atau isi kembali Kunci API Gemini Anda di menu Pengaturan > Kunci API.');
     } finally {
       setLoading(false);
     }

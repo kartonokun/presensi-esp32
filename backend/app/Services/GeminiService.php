@@ -13,7 +13,7 @@ class GeminiService
         $model = config('services.gemini.model', 'gemini-2.0-flash');
 
         if (!$apiKey) {
-            return "Kunci API Gemini tidak dikonfigurasi. Harap tambahkan GEMINI_API_KEY di file .env Anda untuk mengaktifkan fitur ini.";
+            return "Kunci API Gemini belum dikonfigurasi. Harap masuk ke menu Pengaturan > Tab Kunci API untuk mengonfigurasi Gemini API Key Anda agar fitur Analitik AI aktif.";
         }
 
         $prompt = "Anda adalah asisten AI khusus kesiswaan dan bimbingan konseling di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru berdasarkan data berikut:\n\n"

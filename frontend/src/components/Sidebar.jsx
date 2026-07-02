@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, ClipboardList, Brain, Settings, Wifi } from 'lucide-react';
+import { LayoutDashboard, Users, ClipboardList, Brain, Settings, Wifi, Shield } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 const navItems = [
@@ -11,6 +11,7 @@ const navItems = [
 ];
 
 const navBottom = [
+  { to: '/users', icon: Shield, label: 'Manajemen Pengguna' },
   { to: '/devices', icon: Wifi, label: 'Perangkat IoT' },
   { to: '/settings', icon: Settings, label: 'Pengaturan' },
 ];

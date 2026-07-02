@@ -8,9 +8,20 @@ use Illuminate\Support\Facades\Log;
 class NotificationService
 {
     /**
-     * Send WhatsApp message via Fonnte API
+     * Send WhatsApp message (Routes to configured provider)
      */
     public function sendWhatsApp(string $phoneNumber, string $message): bool
+    {
+        $provider = config('services.whatsapp.provider', 'fonnte');
+
+        if ($provider === 'official') {
+            return $this->sendViaWaOfficial($phoneNumber, $message);
+        }
+
+        return $this->sendViaFonnte($phoneNumber, $message);
+    }
+
+    private function sendViaFonnte(string $phoneNumber, string $message): bool
     {
         $token = config('services.fonnte.token');
 
@@ -36,6 +47,44 @@ class NotificationService
             return true;
         } catch (\Exception $e) {
             Log::error('Fonnte API exception', ['error' => $e->getMessage()]);
+            return false;
+        }
+    }
+
+    private function sendViaWaOfficial(string $phoneNumber, string $message): bool
+    {
+        $token = config('services.whatsapp.official_token');
+        $phoneId = config('services.whatsapp.official_phone_id');
+
+        if (!$token || !$phoneId) {
+            Log::warning('WA Official credentials not configured. Skipping notification.');
+            return false;
+        }
+
+        // Format phone number to international format without + (e.g. 62812...)
+        $phoneNumber = preg_replace('/[^0-9]/', '', $phoneNumber);
+        if (str_starts_with($phoneNumber, '0')) {
+            $phoneNumber = '62' . substr($phoneNumber, 1);
+        }
+
+        try {
+            $response = Http::withToken($token)->post("https://graph.facebook.com/v19.0/{$phoneId}/messages", [
+                'messaging_product' => 'whatsapp',
+                'to' => $phoneNumber,
+                'type' => 'text',
+                'text' => [
+                    'body' => $message
+                ]
+            ]);
+
+            if (!$response->ok()) {
+                Log::error('WA Official API error', ['response' => $response->body()]);
+                return false;
+            }
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('WA Official API exception', ['error' => $e->getMessage()]);
             return false;
         }
     }

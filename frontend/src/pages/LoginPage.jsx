@@ -1,26 +1,57 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Shield, Eye, EyeOff, Loader2, AlertTriangle, Key } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import api from '../lib/api';
+import ReCAPTCHA from 'react-google-recaptcha';
+import { Turnstile } from '@marsidev/react-turnstile';
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [form, setForm]       = useState({ email: 'admin@sekolah.id', password: '' });
+  const [form, setForm]       = useState({ email: '', password: '' });
   const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
+  
+  // Captcha State
+  const [captchaConfig, setCaptchaConfig] = useState({ provider: 'none', siteKey: '' });
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const [fetchingConfig, setFetchingConfig] = useState(true);
+  const recaptchaRef = useRef(null);
+
+  useEffect(() => {
+    api.get('/settings/public')
+      .then(res => {
+        setCaptchaConfig({
+          provider: res.data.captcha_provider || 'none',
+          siteKey: res.data.captcha_site_key || ''
+        });
+      })
+      .catch(() => {})
+      .finally(() => setFetchingConfig(false));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (captchaConfig.provider !== 'none' && !captchaToken) {
+      setError('Silakan selesaikan verifikasi CAPTCHA terlebih dahulu.');
+      return;
+    }
+    
     setError('');
     setLoading(true);
     try {
-      await login(form.email, form.password);
+      await login(form.email, form.password, captchaToken);
     } catch (err) {
       setError(
+        err.response?.data?.errors?.captcha?.[0] ??
         err.response?.data?.errors?.email?.[0] ??
         err.response?.data?.message ??
         'Gagal masuk. Periksa koneksi ke server.'
       );
+      if (captchaConfig.provider === 'recaptcha' && recaptchaRef.current) {
+         recaptchaRef.current.reset();
+      }
+      setCaptchaToken(null);
     } finally {
       setLoading(false);
     }
@@ -180,6 +211,28 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
+
+            {/* CAPTCHA Widget */}
+            {!fetchingConfig && captchaConfig.provider !== 'none' && captchaConfig.siteKey && (
+              <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'center' }}>
+                {captchaConfig.provider === 'recaptcha' && (
+                  <ReCAPTCHA
+                    ref={recaptchaRef}
+                    sitekey={captchaConfig.siteKey}
+                    onChange={(token) => setCaptchaToken(token)}
+                    onExpired={() => setCaptchaToken(null)}
+                  />
+                )}
+                {captchaConfig.provider === 'turnstile' && (
+                  <Turnstile
+                    siteKey={captchaConfig.siteKey}
+                    onSuccess={(token) => setCaptchaToken(token)}
+                    onError={() => setCaptchaToken(null)}
+                    onExpire={() => setCaptchaToken(null)}
+                  />
+                )}
+              </div>
+            )}
 
             {/* Submit */}
             <button
