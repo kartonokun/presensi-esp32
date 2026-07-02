@@ -114,6 +114,101 @@ body {
   color: #0d0d0d;
 }
 
+.nb-btn-rose {
+  background: #f43f5e;
+  color: #ffffff;
+}
+
+.nb-btn-lime {
+  background: #84cc16;
+  color: #0d0d0d;
+}
+
+/* ===== BUTTON SIZE VARIANTS ===== */
+/* xs — icon-only or small action (e.g. table row actions) */
+.nb-btn-xs {
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 5px;
+}
+
+/* sm — filter buttons, secondary actions */
+.nb-btn-sm {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+/* md — default, most buttons */
+.nb-btn-md {
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 7px;
+}
+
+/* lg — primary call-to-action, page headers */
+.nb-btn-lg {
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 8px;
+}
+
+/* xl — hero buttons, empty states */
+.nb-btn-xl {
+  padding: 14px 32px;
+  font-size: 16px;
+  font-weight: 800;
+  gap: 10px;
+}
+
+/* icon-only — square button with single icon */
+.nb-btn-icon {
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+}
+
+.nb-btn-icon-sm {
+  padding: 6px;
+  width: 30px;
+  height: 30px;
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes livePulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.4; transform:scale(.7); } }
+@keyframes feedSlideIn { from { opacity:0; transform:translateX(-8px); } to { opacity:1; transform:translateX(0); } }
+@keyframes toastIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+@keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+@keyframes scaleIn { from { opacity:0; transform:scale(0.92); } to { opacity:1; transform:scale(1); } }
+
+.animate-spin-slow    { animation: spin 0.8s linear infinite; }
+.animate-live-pulse   { animation: livePulse 1.5s ease-in-out infinite; }
+.animate-feed-slide-in { animation: feedSlideIn 0.25s ease; }
+.animate-toast-in     { animation: toastIn 0.25s ease; }
+.animate-fade-in-up   { animation: fadeInUp 0.4s ease both; }
+.animate-fade-in      { animation: fadeIn 0.3s ease both; }
+.animate-scale-in     { animation: scaleIn 0.2s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+/* ===== SKELETON ===== */
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e5dfd6 25%, #f2ede4 50%, #e5dfd6 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+
 .nb-btn-white {
   background: #ffffff;
   color: #0d0d0d;

@@ -4,8 +4,8 @@ import { useAuth } from '../contexts/AuthContext';
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const [form, setForm]     = useState({ email: 'admin@sekolah.id', password: '' });
-  const [error, setError]   = useState('');
+  const [form, setForm]       = useState({ email: 'admin@sekolah.id', password: '' });
+  const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
 
@@ -27,43 +27,97 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f2ede4] flex flex-col items-center justify-center p-4 select-none" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-      {/* Background decorative square */}
-      <div className="absolute top-10 left-10 w-24 h-24 bg-[#facc15] border-[3px] border-black hidden md:block" style={{ transform: 'rotate(-6deg)' }} />
-      <div className="absolute bottom-10 right-12 w-28 h-28 bg-[#22d3ee] border-[3px] border-black shadow-[4px_4px_0_#000] hidden md:block" style={{ transform: 'rotate(8deg)' }} />
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: '#f2ede4',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px',
+        fontFamily: "'Space Grotesk', sans-serif",
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Decorative shapes */}
+      <div style={{
+        position: 'absolute', top: 40, left: 40, width: 96, height: 96,
+        backgroundColor: '#facc15', border: '3px solid #0d0d0d',
+        transform: 'rotate(-6deg)', zIndex: 0,
+      }} />
+      <div style={{
+        position: 'absolute', bottom: 40, right: 48, width: 112, height: 112,
+        backgroundColor: '#22d3ee', border: '3px solid #0d0d0d',
+        boxShadow: '4px 4px 0 #0d0d0d', transform: 'rotate(8deg)', zIndex: 0,
+      }} />
+      <div style={{
+        position: 'absolute', top: '50%', right: 80, width: 64, height: 64,
+        backgroundColor: '#84cc16', border: '3px solid #0d0d0d',
+        transform: 'rotate(12deg)', zIndex: 0,
+      }} />
 
-      <div className="w-full max-w-[440px] relative animate-fade-in-up">
-        {/* Brand Header */}
-        <div className="flex items-center justify-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-[#6d28d9] border-[3px] border-black flex items-center justify-center rounded-lg shadow-[4px_4px_0_#000]">
+      <div style={{ width: '100%', maxWidth: 440, position: 'relative', zIndex: 1 }}>
+        {/* Brand */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 28 }}>
+          <div style={{
+            width: 48, height: 48, backgroundColor: '#6d28d9',
+            border: '3px solid #0d0d0d', borderRadius: 10,
+            boxShadow: '4px 4px 0 #0d0d0d',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
-          <div className="text-left">
-            <h1 className="text-2xl font-black text-[#0d0d0d] tracking-tight leading-none">PresensiIoT</h1>
-            <span className="text-[11px] font-bold text-gray-500 uppercase tracking-widest">Panel Administrator</span>
+          <div>
+            <div style={{ fontSize: 24, fontWeight: 900, color: '#0d0d0d', letterSpacing: '-0.02em', lineHeight: 1 }}>
+              PresensiIoT
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 2 }}>
+              Panel Administrator
+            </div>
           </div>
         </div>
 
         {/* Login Card */}
-        <div className="nb-card p-8 bg-white border-[3px] border-black shadow-[8px_8px_0_#000]">
-          <div className="border-b-[2.5px] border-black pb-4 mb-6">
-            <h2 className="text-xl font-black text-[#0d0d0d]">Selamat Datang</h2>
-            <p className="text-xs font-bold text-gray-500 mt-1">Masukkan email & password untuk mengakses dashboard.</p>
+        <div style={{
+          backgroundColor: '#ffffff',
+          border: '3px solid #0d0d0d',
+          borderRadius: 10,
+          boxShadow: '8px 8px 0 #0d0d0d',
+          padding: 32,
+        }}>
+          {/* Card Header */}
+          <div style={{ borderBottom: '2.5px solid #0d0d0d', paddingBottom: 16, marginBottom: 24 }}>
+            <h2 style={{ fontSize: 22, fontWeight: 900, color: '#0d0d0d', margin: 0 }}>Selamat Datang</h2>
+            <p style={{ fontSize: 13, fontWeight: 600, color: '#6b7280', margin: '6px 0 0 0' }}>
+              Masukkan email & password untuk mengakses dashboard.
+            </p>
           </div>
 
+          {/* Error */}
           {error && (
-            <div className="flex items-start gap-3 bg-[#f43f5e] border-[2.5px] border-black rounded-lg p-3.5 mb-5 shadow-[3px_3px_0_#000] text-white">
-              <AlertTriangle size={18} className="flex-shrink-0 mt-0.5" />
-              <div className="text-xs font-black">{error}</div>
+            <div style={{
+              display: 'flex', alignItems: 'flex-start', gap: 10,
+              backgroundColor: '#f43f5e', border: '2.5px solid #0d0d0d',
+              borderRadius: 8, padding: 14, marginBottom: 20,
+              boxShadow: '3px 3px 0 #0d0d0d', color: 'white',
+            }}>
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span style={{ fontSize: 13, fontWeight: 800 }}>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit}>
             {/* Email */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block" htmlFor="email">
+            <div style={{ marginBottom: 20 }}>
+              <label htmlFor="email" style={{
+                display: 'block', fontSize: 11, fontWeight: 800,
+                color: '#0d0d0d', textTransform: 'uppercase',
+                letterSpacing: '0.06em', marginBottom: 8,
+              }}>
                 Alamat Email
               </label>
               <input
@@ -72,43 +126,80 @@ export default function LoginPage() {
                 required
                 value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                className="nb-input h-[45px] font-bold"
                 placeholder="admin@sekolah.id"
+                style={{
+                  width: '100%', height: 46, padding: '0 14px',
+                  border: '2.5px solid #0d0d0d', borderRadius: 6,
+                  backgroundColor: '#ffffff', fontSize: 14, fontWeight: 600,
+                  color: '#0d0d0d', outline: 'none', boxSizing: 'border-box',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                }}
+                onFocus={e => { e.target.style.boxShadow = '3px 3px 0 #6d28d9'; e.target.style.borderColor = '#6d28d9'; }}
+                onBlur={e => { e.target.style.boxShadow = 'none'; e.target.style.borderColor = '#0d0d0d'; }}
               />
             </div>
 
             {/* Password */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block" htmlFor="password">
+            <div style={{ marginBottom: 24 }}>
+              <label htmlFor="password" style={{
+                display: 'block', fontSize: 11, fontWeight: 800,
+                color: '#0d0d0d', textTransform: 'uppercase',
+                letterSpacing: '0.06em', marginBottom: 8,
+              }}>
                 Password
               </label>
-              <div className="relative">
+              <div style={{ position: 'relative' }}>
                 <input
                   id="password"
                   type={showPwd ? 'text' : 'password'}
                   required
                   value={form.password}
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                  className="nb-input h-[45px] pr-12 font-bold"
                   placeholder="••••••••"
+                  style={{
+                    width: '100%', height: 46, padding: '0 48px 0 14px',
+                    border: '2.5px solid #0d0d0d', borderRadius: 6,
+                    backgroundColor: '#ffffff', fontSize: 14, fontWeight: 600,
+                    color: '#0d0d0d', outline: 'none', boxSizing: 'border-box',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                  }}
+                  onFocus={e => { e.target.style.boxShadow = '3px 3px 0 #6d28d9'; e.target.style.borderColor = '#6d28d9'; }}
+                  onBlur={e => { e.target.style.boxShadow = 'none'; e.target.style.borderColor = '#0d0d0d'; }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPwd(s => !s)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#0d0d0d] transition-colors p-1"
                   tabIndex={-1}
+                  style={{
+                    position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)',
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    color: '#9ca3af', padding: 4,
+                  }}
                 >
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
             </div>
 
-            {/* Submit Button */}
+            {/* Submit */}
             <button
               id="btn-login"
               type="submit"
               disabled={loading}
-              className="nb-btn nb-btn-primary w-full py-3 text-sm font-black disabled:opacity-60 disabled:cursor-not-allowed mt-2 border-[2.5px]"
+              style={{
+                width: '100%', height: 48, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', gap: 8,
+                backgroundColor: '#6d28d9', color: 'white',
+                border: '2.5px solid #0d0d0d', borderRadius: 6,
+                boxShadow: '4px 4px 0 #0d0d0d',
+                fontSize: 14, fontWeight: 800, cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.6 : 1,
+                transition: 'all 0.1s ease',
+                fontFamily: "'Space Grotesk', sans-serif",
+              }}
+              onMouseDown={e => { if (!loading) { e.currentTarget.style.transform = 'translate(3px, 3px)'; e.currentTarget.style.boxShadow = '1px 1px 0 #0d0d0d'; } }}
+              onMouseUp={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '4px 4px 0 #0d0d0d'; }}
+              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '4px 4px 0 #0d0d0d'; }}
             >
               {loading ? (
                 <><Loader2 size={16} className="animate-spin-slow" /> Memverifikasi...</>
@@ -119,15 +210,23 @@ export default function LoginPage() {
           </form>
         </div>
 
-        {/* Demo Hint */}
-        <div className="nb-card p-3.5 bg-[#facc15] border-[2.5px] border-black shadow-[4px_4px_0_#000] mt-6 flex items-center gap-3">
-          <div className="w-8 h-8 bg-white border-[2px] border-black rounded-md flex items-center justify-center flex-shrink-0">
-            <Key size={16} />
+        {/* Demo Credentials Hint */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 12,
+          backgroundColor: '#facc15', border: '2.5px solid #0d0d0d',
+          borderRadius: 8, boxShadow: '4px 4px 0 #0d0d0d',
+          padding: '12px 16px', marginTop: 20,
+        }}>
+          <div style={{
+            width: 32, height: 32, backgroundColor: '#fff',
+            border: '2px solid #0d0d0d', borderRadius: 6,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            flexShrink: 0,
+          }}>
+            <Key size={15} />
           </div>
-          <div className="text-xs font-bold text-[#0d0d0d]">
-            Kredensial Demo:{' '}
-            <span className="font-mono bg-white/40 px-1 rounded">admin@sekolah.id</span> /{' '}
-            <span className="font-mono bg-white/40 px-1 rounded">admin123</span>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#0d0d0d' }}>
+            Demo: <code style={{ background: 'rgba(255,255,255,0.5)', padding: '1px 5px', borderRadius: 3, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>admin@sekolah.id</code> / <code style={{ background: 'rgba(255,255,255,0.5)', padding: '1px 5px', borderRadius: 3, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>admin123</code>
           </div>
         </div>
       </div>

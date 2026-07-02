@@ -2,12 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, Phone, Users } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
+import ConfirmModal from '../components/ConfirmModal';
+import Skeleton from '../components/Skeleton';
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState('');
   const { addToast }            = useToast();
+
+  // Confirm Modal state
+  const [deleteModal, setDeleteModal] = useState({
+    isOpen: false,
+    studentId: null,
+    studentName: ''
+  });
 
   const fetchStudents = () => {
     setLoading(true);
@@ -21,8 +30,17 @@ export default function StudentsPage() {
 
   const handleSearch = (e) => { e.preventDefault(); fetchStudents(); };
 
-  const handleDelete = async (id, name) => {
-    if (!confirm(`Hapus data siswa "${name}"?`)) return;
+  const openDeleteModal = (id, name) => {
+    setDeleteModal({
+      isOpen: true,
+      studentId: id,
+      studentName: name
+    });
+  };
+
+  const handleDeleteConfirm = async () => {
+    const id = deleteModal.studentId;
+    const name = deleteModal.studentName;
     try {
       await api.delete(`/students/${id}`);
       addToast({ type: 'success', title: 'Berhasil', message: `Data ${name} berhasil dihapus.` });
@@ -40,7 +58,7 @@ export default function StudentsPage() {
           <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Manajemen Siswa</h2>
           <p className="text-sm font-semibold text-gray-500 mt-0.5">Kelola data siswa, RFID UID, dan informasi orang tua</p>
         </div>
-        <button className="nb-btn nb-btn-primary py-2.5 px-5 text-sm">
+        <button className="nb-btn nb-btn-primary nb-btn-md">
           <Plus size={15} /> Tambah Siswa
         </button>
       </div>
@@ -55,7 +73,7 @@ export default function StudentsPage() {
               <input className="nb-input pl-10 h-[44px]" placeholder="Nama, NISN, atau kelas..." value={search} onChange={e => setSearch(e.target.value)} />
             </div>
           </div>
-          <button type="submit" className="nb-btn nb-btn-white h-[44px] px-6 text-sm">
+          <button type="submit" className="nb-btn nb-btn-white nb-btn-sm">
             <Search size={14} /> Cari
           </button>
         </form>
@@ -89,9 +107,24 @@ export default function StudentsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} className="text-center py-16 text-gray-400 font-bold text-sm">Memuat data siswa...</td></tr>
+                <Skeleton.Table cols={7} rows={5} />
               ) : students.length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-16 text-gray-400 font-bold text-sm">Belum ada data siswa terdaftar.</td></tr>
+                <tr>
+                  <td colSpan={7} className="p-0">
+                    <div className="flex flex-col items-center text-center justify-center min-h-[300px] p-8">
+                      <div className="w-20 h-20 bg-[#ffed4a] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-5">
+                        <Users size={36} className="text-[#0d0d0d]" />
+                      </div>
+                      <h3 className="text-xl font-black text-[#0d0d0d] mb-2">Belum Ada Data Siswa</h3>
+                      <p className="text-gray-500 font-bold text-sm max-w-sm mb-6">
+                        Data siswa masih kosong. Silakan tambah data siswa untuk mulai merekam absensi menggunakan kartu RFID.
+                      </p>
+                      <button className="nb-btn nb-btn-primary nb-btn-xl">
+                        <Plus size={18} /> Tambah Data Siswa
+                      </button>
+                    </div>
+                  </td>
+                </tr>
               ) : students.map((s, i) => (
                 <tr key={s.id}>
                   <td className="font-mono font-bold text-gray-400 text-xs text-center">{i + 1}</td>
@@ -114,8 +147,8 @@ export default function StudentsPage() {
                   </td>
                   <td>
                     <div className="flex gap-2 justify-center">
-                      <button className="nb-btn nb-btn-white p-2 text-xs" title="Edit"><Edit2 size={13} /></button>
-                      <button className="nb-btn p-2 text-xs bg-[#f43f5e] text-white" title="Hapus" onClick={() => handleDelete(s.id, s.name)}><Trash2 size={13} /></button>
+                      <button className="nb-btn nb-btn-white nb-btn-icon-sm" title="Edit"><Edit2 size={13} /></button>
+                      <button className="nb-btn nb-btn-rose nb-btn-icon-sm" title="Hapus" onClick={() => openDeleteModal(s.id, s.name)}><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -124,6 +157,17 @@ export default function StudentsPage() {
           </table>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={deleteModal.isOpen}
+        onClose={() => setDeleteModal({ ...deleteModal, isOpen: false })}
+        onConfirm={handleDeleteConfirm}
+        title="Hapus Siswa"
+        message={`Apakah Anda yakin ingin menghapus data siswa "${deleteModal.studentName}"? Riwayat absensi siswa ini juga akan ikut terhapus.`}
+        confirmText="Ya, Hapus"
+        cancelText="Batal"
+        type="danger"
+      />
     </div>
   );
 }

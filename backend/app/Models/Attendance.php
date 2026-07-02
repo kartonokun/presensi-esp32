@@ -12,11 +12,23 @@ class Attendance extends Model
         'type',
         'status',
         'scanned_at',
+        'photo_path',
     ];
 
     protected $casts = [
         'scanned_at' => 'datetime',
     ];
+
+    protected $appends = ['photo_url'];
+
+    public function getPhotoUrlAttribute()
+    {
+        if ($this->photo_path) {
+            // Note: Make sure to run php artisan storage:link
+            return asset('storage/' . $this->photo_path);
+        }
+        return null;
+    }
 
     public function student()
     {

@@ -8,10 +8,16 @@ import DashboardPage from './pages/DashboardPage';
 import AttendancePage from './pages/AttendancePage';
 import StudentsPage from './pages/StudentsPage';
 import AiAnalyticsPage from './pages/AiAnalyticsPage';
+import DevicesPage from './pages/DevicesPage';
+import SettingsPage from './pages/SettingsPage';
+import ConfirmModal from './components/ConfirmModal';
 import { Loader2, LogOut } from 'lucide-react';
+import DisplayPage from './pages/DisplayPage';
 
 function Topbar({ title }) {
   const { user, logout } = useAuth();
+  const [showConfirm, setShowConfirm] = React.useState(false);
+
   return (
     <div className="h-[60px] bg-white border-b-[2.5px] border-black flex items-center justify-between px-7 sticky top-0 z-50">
       <h1 className="text-base font-extrabold text-[#0d0d0d] tracking-tight">{title}</h1>
@@ -21,13 +27,24 @@ function Topbar({ title }) {
           Server Online
         </div>
         <button
-          onClick={logout}
-          className="nb-btn nb-btn-white py-2 px-3 text-xs"
+          onClick={() => setShowConfirm(true)}
+          className="nb-btn nb-btn-white nb-btn-sm"
         >
           <LogOut size={14} />
           Keluar
         </button>
       </div>
+
+      <ConfirmModal
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={logout}
+        title="Konfirmasi Keluar"
+        message="Apakah Anda yakin ingin keluar dari sistem? Anda harus memasukkan kembali email dan password untuk masuk."
+        confirmText="Ya, Keluar"
+        cancelText="Batal"
+        type="warning"
+      />
     </div>
   );
 }
@@ -88,12 +105,13 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/display" element={<DisplayPage />} />
       <Route path="/" element={<ProtectedRoute title="Dashboard Presensi"><DashboardPage /></ProtectedRoute>} />
       <Route path="/attendance" element={<ProtectedRoute title="Data Absensi"><AttendancePage /></ProtectedRoute>} />
       <Route path="/students" element={<ProtectedRoute title="Manajemen Siswa"><StudentsPage /></ProtectedRoute>} />
       <Route path="/ai-analytics" element={<ProtectedRoute title="Analitik AI"><AiAnalyticsPage /></ProtectedRoute>} />
-      <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><PlaceholderPage title="Manajemen Perangkat IoT" /></ProtectedRoute>} />
-      <Route path="/settings" element={<ProtectedRoute title="Pengaturan"><PlaceholderPage title="Pengaturan Sistem" /></ProtectedRoute>} />
+      <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><DevicesPage /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute title="Pengaturan"><SettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

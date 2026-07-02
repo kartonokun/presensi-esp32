@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Brain, RefreshCw, Sparkles, TrendingDown, UserX, AlertTriangle } from 'lucide-react';
+import Skeleton from '../components/Skeleton';
 import api from '../lib/api';
 
 function InsightCard({ icon: Icon, bgClass, label, value, subtext }) {
@@ -70,9 +71,12 @@ export default function AiAnalyticsPage() {
 
       {/* Insight Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        {insightCards.map(card => (
-          <InsightCard key={card.key} {...card} value={insights[card.key] ?? '0'} />
-        ))}
+        {loading
+          ? Array.from({ length: 3 }).map((_, i) => <Skeleton.StatCard key={i} />)
+          : insightCards.map(card => (
+            <InsightCard key={card.key} {...card} value={insights[card.key] ?? '0'} />
+          ))
+        }
       </div>
 
       {/* AI Recommendation Details */}
@@ -88,9 +92,12 @@ export default function AiAnalyticsPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-3 py-8">
-            <div className="w-5 h-5 border-[3px] border-[#6d28d9]/30 border-t-[#6d28d9] rounded-full animate-spin-slow" />
-            <span className="text-sm font-bold text-gray-500">Gemini AI sedang menyusun rekomendasi keputusan...</span>
+          <div className="space-y-3 py-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-5 h-5 border-[3px] border-[#6d28d9]/30 border-t-[#6d28d9] rounded-full animate-spin-slow" />
+              <span className="text-sm font-bold text-gray-500">Gemini AI sedang menyusun rekomendasi...</span>
+            </div>
+            <Skeleton.Text lines={6} />
           </div>
         ) : (
           <div className="text-sm font-bold text-[#0d0d0d] leading-relaxed whitespace-pre-wrap bg-[#faf6ef] border-[2.5px] border-black p-6 rounded-lg shadow-[3px_3px_0_#0d0d0d]">

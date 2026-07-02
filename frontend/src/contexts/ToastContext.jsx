@@ -25,8 +25,24 @@ export function ToastProvider({ children }) {
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
+  const success = useCallback((message, title = 'Berhasil') => {
+    addToast({ type: 'success', title, message });
+  }, [addToast]);
+
+  const error = useCallback((message, title = 'Gagal') => {
+    addToast({ type: 'error', title, message });
+  }, [addToast]);
+
+  const info = useCallback((message, title = 'Informasi') => {
+    addToast({ type: 'info', title, message });
+  }, [addToast]);
+
+  const warning = useCallback((message, title = 'Peringatan') => {
+    addToast({ type: 'warning', title, message });
+  }, [addToast]);
+
   return (
-    <ToastContext.Provider value={{ addToast }}>
+    <ToastContext.Provider value={{ addToast, success, error, info, warning }}>
       {children}
       {/* Toast Container — fixed bottom-right */}
       <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-3 pointer-events-none" style={{ maxWidth: 380 }}>

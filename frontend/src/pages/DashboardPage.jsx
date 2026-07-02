@@ -3,6 +3,7 @@ import { Users, ClipboardCheck, AlertTriangle, TrendingUp, RefreshCw } from 'luc
 import AttendanceChart from '../components/AttendanceChart';
 import LiveFeed from '../components/LiveFeed';
 import AiRecommendationCard from '../components/AiRecommendationCard';
+import Skeleton from '../components/Skeleton';
 import api from '../lib/api';
 
 const CHART_PLACEHOLDER = [
@@ -80,9 +81,10 @@ export default function DashboardPage() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
-        {statCards.map(card => (
-          <StatCard key={card.label} {...card} />
-        ))}
+        {loadingStats
+          ? Array.from({ length: 4 }).map((_, i) => <Skeleton.StatCard key={i} />)
+          : statCards.map(card => <StatCard key={card.label} {...card} />)
+        }
       </div>
 
       {/* AI Recommendation */}

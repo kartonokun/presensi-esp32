@@ -40,6 +40,8 @@ class AttendanceScanned implements ShouldBroadcast
             'type'        => $this->attendance->type,
             'status'      => $this->attendance->status,
             'scanned_at'  => $this->attendance->scanned_at->toISOString(),
+            'photo_url'   => $this->attendance->photo_url,
+            'device_id'   => $this->attendance->device_id,
         ];
     }
 }
