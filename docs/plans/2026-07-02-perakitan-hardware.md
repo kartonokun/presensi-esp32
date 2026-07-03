@@ -29,21 +29,21 @@ Pilih skema di bawah ini sesuai dengan board (mikrokontroler) yang Anda gunakan.
 ### Varian A: ESP32 Biasa (WROOM-32 / DevKit v1)
 Gunakan *firmware*: `hardware/esp32_attendance/esp32_attendance.ino`
 
-| Komponen (MFRC522 / LED / Buzzer / LCD) | Pin ESP32 Biasa | Deskripsi |
-| :--- | :--- | :--- |
-| **VCC (RFID & LCD)** | **3.3V / 5V** | Catu daya (RFID wajib 3.3V, LCD 5V/3.3V) |
-| **GND (RFID & LCD)** | **GND** | Grounding |
-| **SDA (SS - RFID)** | **GPIO 5** | Slave Select (SPI) |
-| **SCK (RFID)** | **GPIO 18** | Serial Clock (SPI) |
-| **MOSI (RFID)** | **GPIO 23** | Master Out Slave In (SPI) |
-| **MISO (RFID)** | **GPIO 19** | Master In Slave Out (SPI) |
-| **RST (Reset - RFID)** | **GPIO 17** | Pin reset modul RFID (dipindah dari GPIO 22) |
-| **IRQ (RFID)** | *Kosongkan* | Tidak digunakan |
-| **LED Hijau (Positif)** | **GPIO 2** | Indikator Sukses (via Resistor) |
-| **LED Merah (Positif)** | **GPIO 4** | Indikator Gagal (via Resistor) |
-| **Buzzer (Positif)** | **GPIO 15** | Indikator Suara |
-| **SDA (LCD)** | **GPIO 21** | Data Line (I2C) |
-| **SCL (LCD)** | **GPIO 22** | Clock Line (I2C) |
+| Komponen (MFRC522 / LED / Buzzer / LCD) | Pin ESP32 (GPIO) | Label Board (Silkscreen) | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| **VCC (RFID & LCD)** | **3.3V / 5V** | **3V3 / VIN** | Catu daya (RFID wajib 3.3V, LCD 5V/3.3V) |
+| **GND (RFID & LCD)** | **GND** | **GND** | Grounding |
+| **SDA (SS - RFID)** | **GPIO 5** | **D5** | Slave Select (SPI) |
+| **SCK (RFID)** | **GPIO 18** | **D18** | Serial Clock (SPI) |
+| **MOSI (RFID)** | **GPIO 23** | **D23** | Master Out Slave In (SPI) |
+| **MISO (RFID)** | **GPIO 19** | **D19** | Master In Slave Out (SPI) |
+| **RST (Reset - RFID)** | **GPIO 17** | **D17 (TX2)** | Pin reset modul RFID (dipindah dari GPIO 22) |
+| **IRQ (RFID)** | *Kosongkan* | - | Tidak digunakan |
+| **LED Hijau (Positif)** | **GPIO 2** | **D2** | Indikator Sukses (via Resistor) |
+| **LED Merah (Positif)** | **GPIO 4** | **D4** | Indikator Gagal (via Resistor) |
+| **Buzzer (Positif)** | **GPIO 15** | **D15** | Indikator Suara |
+| **SDA (LCD)** | **GPIO 21** | **D21** | Data Line (I2C) |
+| **SCL (LCD)** | **GPIO 22** | **D22** | Clock Line (I2C) |
 
 ---
 
