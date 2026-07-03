@@ -24,6 +24,8 @@ Route::middleware([VerifyDeviceToken::class])->group(function () {
     Route::post('/attendance/scan', [AttendanceController::class, 'scan']);
 });
 
+Route::get('/rfid/latest', [AttendanceController::class, 'getLatestRfid']);
+
 // Public Display routes
 Route::get('/public/attendances/latest', [AttendanceController::class, 'publicLatest']);
 Route::get('/public/devices', function () {

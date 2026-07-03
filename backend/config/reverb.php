@@ -9,7 +9,7 @@ return [
             'secret' => env('REVERB_APP_SECRET'),
             'path' => env('REVERB_PATH_PREFIX', '/app'),
             'capacity' => null,
-            'allowed_origins' => [],
+            'allowed_origins' => ['localhost', '127.0.0.1', 'http://localhost:5173'],
             'disable_cors' => false,
             'allowed_origin_patterns' => [],
         ],

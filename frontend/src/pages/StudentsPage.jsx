@@ -77,28 +77,30 @@ export default function StudentsPage() {
     setWaitingForScan(scanDeviceId !== '');
   }, [scanDeviceId]);
 
-  // Listen for unregistered RFID card taps when modal is open to fill UID automatically
+  // Polling for latest scanned RFID card UID
   useEffect(() => {
     if (!formModal.isOpen) return;
 
-    const channel = echo.channel('attendance');
+    const interval = setInterval(async () => {
+      try {
+        const res = await api.get('/rfid/latest');
+        if (res.data.rfid_uid) {
+          setFormModal(prev => ({
+            ...prev,
+            formData: { ...prev.formData, rfid_uid: res.data.rfid_uid }
+          }));
+          addToast({
+            type: 'success',
+            title: 'Kartu Terdeteksi!',
+            message: `RFID UID: ${res.data.rfid_uid}`
+          });
+        }
+      } catch (e) {
+        // Silent failure
+      }
+    }, 2000);
 
-    const listener = channel.listen('.unregistered.scanned', (event) => {
-      console.log('✅ RFID Event Received:', event);
-      setFormModal(prev => ({
-        ...prev,
-        formData: { ...prev.formData, rfid_uid: event.rfid_uid }
-      }));
-      addToast({
-        type: 'success',
-        title: 'Kartu Terdeteksi!',
-        message: `RFID UID: ${event.rfid_uid}`
-      });
-    });
-
-    return () => {
-      echo.leaveChannel('attendance');
-    };
+    return () => clearInterval(interval);
   }, [formModal.isOpen]);
 
   const handleSearch = (e) => { e.preventDefault(); fetchStudents(); };
@@ -405,7 +407,7 @@ export default function StudentsPage() {
                 <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 flex justify-between items-center">
                   <span>RFID UID (Opsional)</span>
                   <span className="text-[9px] font-black bg-[#84cc16] text-[#0d0d0d] px-1.5 py-0.5 rounded border border-black animate-pulse flex items-center gap-1">
-                    <Wifi size={9} /> WebSocket Aktif
+                    <Wifi size={9} /> Polling Aktif
                   </span>
                 </label>
 

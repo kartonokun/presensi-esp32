@@ -16,9 +16,12 @@ class AttendanceController extends Controller
     public function scan(Request $request)
     {
         $request->validate(['rfid_uid' => 'required|string']);
-
-        // Device already resolved and validated by VerifyDeviceToken middleware — no extra DB query needed
+        
+        // Caching for Polling (No WebSocket dependency)
+        \Illuminate\Support\Facades\Cache::put('last_scanned_rfid', $request->rfid_uid, 30);
+        
         $device = $request->attributes->get('device');
+        // ... (rest of the logic)
         
         
         // Broadcast card scanned immediately for UUID auto-fill in Add Student modal
@@ -147,7 +150,16 @@ class AttendanceController extends Controller
         }
 
         $attendances = $query->take(5)->get();
-            
         return response()->json($attendances);
+    }
+            
+    /**
+     * Get latest scanned RFID UID for frontend polling.
+     */
+    public function getLatestRfid()
+    {
+        return response()->json([
+            'rfid_uid' => \Illuminate\Support\Facades\Cache::get('last_scanned_rfid')
+        ]);
     }
 }
