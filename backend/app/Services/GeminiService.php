@@ -35,7 +35,7 @@ class GeminiService
         }
 
         Log::error('Semua AI provider gagal');
-        return "Gagal mendapatkan analisis AI. Semua provider tidak tersedia. Silakan cek konfigurasi API Key atau coba lagi nanti.";
+        return "⚠️ Analisis AI tidak tersedia. Silakan konfigurasi Gemini API Key atau OpenRouter API Key di menu Pengaturan > Tab API Keys untuk mengaktifkan fitur Analitik AI.";
     }
 
     private function tryGemini(string $prompt): ?string
