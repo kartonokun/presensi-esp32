@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine } from 'lucide-react';
 import api from '../lib/api';
 import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
@@ -11,6 +11,12 @@ export default function StudentsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const { addToast } = useToast();
+
+  // Device selector for RFID scan registration
+  const [devices, setDevices] = useState([]);
+  const [scanDeviceId, setScanDeviceId] = useState(''); // '' = no filter (manual only)
+  const [waitingForScan, setWaitingForScan] = useState(false);
+  const scanDeviceIdRef = useRef('');
 
   // Form Modal state
   const [formModal, setFormModal] = useState({
@@ -52,6 +58,25 @@ export default function StudentsPage() {
 
   useEffect(() => { fetchStudents(); }, []);
 
+  // Fetch active devices when modal opens
+  useEffect(() => {
+    if (!formModal.isOpen) return;
+    api.get('/devices').then(res => {
+      const active = (res.data.devices ?? []).filter(d => d.is_active);
+      setDevices(active);
+    }).catch(() => setDevices([]));
+    // Reset device selector on each open
+    setScanDeviceId('');
+    setWaitingForScan(false);
+    scanDeviceIdRef.current = '';
+  }, [formModal.isOpen]);
+
+  // Keep ref in sync with state (ref is used inside WebSocket closure)
+  useEffect(() => {
+    scanDeviceIdRef.current = scanDeviceId;
+    setWaitingForScan(scanDeviceId !== '');
+  }, [scanDeviceId]);
+
   // Listen for unregistered RFID card taps when modal is open to fill UID automatically
   useEffect(() => {
     if (!formModal.isOpen) return;
@@ -59,17 +84,19 @@ export default function StudentsPage() {
     const channel = echo.channel('attendance');
 
     channel.listen('.unregistered.scanned', (event) => {
+      // If a device filter is selected, ignore events from other devices
+      const selectedId = scanDeviceIdRef.current;
+      if (selectedId !== '' && String(event.device_id) !== String(selectedId)) return;
+
       setFormModal(prev => ({
         ...prev,
-        formData: {
-          ...prev.formData,
-          rfid_uid: event.rfid_uid
-        }
+        formData: { ...prev.formData, rfid_uid: event.rfid_uid }
       }));
+      const src = event.device_name ? ` (${event.device_name})` : '';
       addToast({
         type: 'success',
         title: 'Kartu Terdeteksi!',
-        message: `RFID UID ${event.rfid_uid} otomatis dimasukkan.`
+        message: `RFID UID ${event.rfid_uid} otomatis dimasukkan${src}.`
       });
     });
 
@@ -381,20 +408,47 @@ export default function StudentsPage() {
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 flex justify-between items-center">
                   <span>RFID UID (Opsional)</span>
-                  <span className="text-[9px] font-black bg-[#84cc16] text-[#0d0d0d] px-1.5 py-0.5 rounded border border-black animate-pulse">
-                    📡 WebSockets Aktif
+                  <span className="text-[9px] font-black bg-[#84cc16] text-[#0d0d0d] px-1.5 py-0.5 rounded border border-black animate-pulse flex items-center gap-1">
+                    <Wifi size={9} /> WebSocket Aktif
                   </span>
                 </label>
+
+                {/* Device selector for RFID scan */}
+                <div className="flex gap-2 items-stretch">
+                  <select
+                    value={scanDeviceId}
+                    onChange={e => setScanDeviceId(e.target.value)}
+                    className="nb-input flex-1 text-sm"
+                  >
+                    <option value="">— Pilih device untuk scan kartu —</option>
+                    {devices.map(d => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.location})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Waiting indicator */}
+                {waitingForScan && (
+                  <div className="flex items-center gap-2 bg-[#ffed4a] border-2 border-black rounded-lg px-3 py-2">
+                    <ScanLine size={16} className="animate-pulse text-[#0d0d0d]" />
+                    <span className="text-xs font-black text-[#0d0d0d]">
+                      Menunggu tap kartu dari: <span className="text-[#6d28d9]">{devices.find(d => String(d.id) === String(scanDeviceId))?.name}</span>...
+                    </span>
+                  </div>
+                )}
+
                 <input
                   type="text"
                   name="rfid_uid"
                   value={formModal.formData.rfid_uid}
                   onChange={handleFormChange}
                   className={`nb-input w-full font-mono ${formModal.errors.rfid_uid ? 'border-[#ef4444]' : ''}`}
-                  placeholder="Contoh: A1B2C3D4 (Atau tap kartu ke alat)"
+                  placeholder="Contoh: A1B2C3D4 (atau tap kartu ke alat)"
                 />
                 <p className="text-[10px] font-bold text-gray-500 mt-1">
-                  💡 *Tip:* Tempelkan kartu RFID yang belum terdaftar ke reader untuk membaca UID otomatis.
+                  💡 Pilih device di atas lalu tap kartu RFID yang belum terdaftar — UID otomatis terisi. Bisa juga diisi manual.
                 </p>
                 {formModal.errors.rfid_uid && <p className="text-xs font-bold text-[#ef4444]">{formModal.errors.rfid_uid[0]}</p>}
               </div>
