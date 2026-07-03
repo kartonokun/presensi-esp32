@@ -81,10 +81,14 @@ export default function StudentsPage() {
   useEffect(() => {
     if (!formModal.isOpen) return;
 
+    let lastProcessedRfid = ''; // Track last processed UID
+
     const interval = setInterval(async () => {
       try {
         const res = await api.get('/rfid/latest');
-        if (res.data.rfid_uid) {
+        if (res.data.rfid_uid && res.data.rfid_uid !== lastProcessedRfid) {
+          lastProcessedRfid = res.data.rfid_uid; // Update tracker
+          
           setFormModal(prev => ({
             ...prev,
             formData: { ...prev.formData, rfid_uid: res.data.rfid_uid }
