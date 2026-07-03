@@ -125,6 +125,9 @@ class SettingController extends Controller
             Setting::set($key, $value, $isSecret);
         }
 
+        // Invalidate the settings cache so AppServiceProvider picks up new values on next request
+        \Illuminate\Support\Facades\Cache::forget('app.settings');
+
         return response()->json(['message' => 'Kunci API berhasil disimpan dan dienkripsi.']);
     }
 

@@ -16,9 +16,9 @@ class AttendanceController extends Controller
     public function scan(Request $request)
     {
         $request->validate(['rfid_uid' => 'required|string']);
-        
-        $token = $request->header('X-Device-Token');
-        $device = Device::where('device_token', $token)->first();
+
+        // Device already resolved and validated by VerifyDeviceToken middleware — no extra DB query needed
+        $device = $request->attributes->get('device');
         
         $student = Student::where('rfid_uid', $request->rfid_uid)->first();
         

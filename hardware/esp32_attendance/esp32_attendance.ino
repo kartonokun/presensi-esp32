@@ -38,6 +38,10 @@ const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama deng
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
 
+// Untuk mencegah pemblokiran loop saat WiFi terputus
+unsigned long lastWifiRetry = 0;
+bool wifiConnected = false;
+
 void setup() {
   Serial.begin(115200);
   SPI.begin();
@@ -56,10 +60,24 @@ void setup() {
 }
 
 void loop() {
-  // Pastikan koneksi WiFi tetap terjaga
+  // Cek koneksi WiFi secara non-blocking — coba ulang setiap 10 detik
   if (WiFi.status() != WL_CONNECTED) {
-    connectToWiFi();
+    wifiConnected = false;
+    digitalWrite(LED_RED, HIGH);
+    unsigned long now = millis();
+    if (now - lastWifiRetry > 10000) {
+      lastWifiRetry = now;
+      Serial.println("[WiFi] Koneksi terputus, mencoba ulang...");
+      connectToWiFi();
+    }
+    // Tetap return agar RFID scanner tetap responsif secara lokal (tidak hang)
     return;
+  }
+
+  if (!wifiConnected) {
+    wifiConnected = true;
+    Serial.println("[WiFi] Tersambung kembali!");
+    digitalWrite(LED_RED, LOW);
   }
 
   // Cek apakah ada kartu RFID baru didekatkan
@@ -93,30 +111,39 @@ void loop() {
 // --- FUNGSIONALITAS PENDUKUNG ---
 
 void connectToWiFi() {
-  Serial.print("Menghubungkan ke WiFi: ");
+  Serial.print("[WiFi] Menghubungkan ke: ");
   Serial.println(ssid);
+  WiFi.disconnect(true);
   WiFi.begin(ssid, password);
 
-  // LED Merah berkedip lambat selama proses menyambung WiFi
-  while (WiFi.status() != WL_CONNECTED) {
+  // LED Merah berkedip cepat selama percobaan koneksi (maks 20 kali = ~10 detik)
+  int maxAttempts = 20;
+  int attempt = 0;
+  while (WiFi.status() != WL_CONNECTED && attempt < maxAttempts) {
     digitalWrite(LED_RED, HIGH);
-    delay(500);
+    delay(250);
     digitalWrite(LED_RED, LOW);
-    delay(500);
+    delay(250);
     Serial.print(".");
+    attempt++;
   }
 
-  Serial.println("\nWiFi Tersambung!");
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
-
-  // Indikator WiFi Tersambung: LED Hijau berkedip 2 kali, LED Merah mati
-  digitalWrite(LED_RED, LOW);
-  for (int i = 0; i < 2; i++) {
-    digitalWrite(LED_GREEN, HIGH);
-    delay(200);
-    digitalWrite(LED_GREEN, LOW);
-    delay(200);
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n[WiFi] Tersambung!");
+    Serial.print("[WiFi] IP Address: ");
+    Serial.println(WiFi.localIP());
+    // Indikator sukses: LED Hijau berkedip 2 kali
+    digitalWrite(LED_RED, LOW);
+    for (int i = 0; i < 2; i++) {
+      digitalWrite(LED_GREEN, HIGH);
+      delay(200);
+      digitalWrite(LED_GREEN, LOW);
+      delay(200);
+    }
+  } else {
+    // Gagal: LED Merah menyala terus, sistem lanjut (tidak hang)
+    Serial.println("\n[WiFi] Gagal terhubung. Akan dicoba ulang 10 detik lagi.");
+    digitalWrite(LED_RED, HIGH);
   }
 }
 
