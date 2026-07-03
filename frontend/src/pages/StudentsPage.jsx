@@ -414,16 +414,17 @@ export default function StudentsPage() {
                 </label>
 
                 {/* Device selector for RFID scan */}
-                <div className="flex gap-2 items-stretch">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Pilih Device Pendaftar</label>
                   <select
                     value={scanDeviceId}
                     onChange={e => setScanDeviceId(e.target.value)}
-                    className="nb-input flex-1 text-sm"
+                    className="nb-input w-full text-sm"
                   >
-                    <option value="">— Pilih device untuk scan kartu —</option>
+                    <option value="">&mdash; Tidak pakai scan (isi manual) &mdash;</option>
                     {devices.map(d => (
                       <option key={d.id} value={d.id}>
-                        {d.name} ({d.location})
+                        ● Aktif · {d.name} — {d.location}
                       </option>
                     ))}
                   </select>
