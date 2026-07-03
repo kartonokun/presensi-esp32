@@ -84,8 +84,10 @@ export default function StudentsPage() {
     let lastProcessedRfid = ''; // Track last processed UID
 
     const interval = setInterval(async () => {
+      if (!scanDeviceIdRef.current) return; // Only poll if device selected
+
       try {
-        const res = await api.get('/rfid/latest');
+        const res = await api.get(`/rfid/latest?device_id=${scanDeviceIdRef.current}`);
         if (res.data.rfid_uid && res.data.rfid_uid !== lastProcessedRfid) {
           lastProcessedRfid = res.data.rfid_uid; // Update tracker
           

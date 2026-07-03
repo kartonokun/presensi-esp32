@@ -17,10 +17,12 @@ class AttendanceController extends Controller
     {
         $request->validate(['rfid_uid' => 'required|string']);
         
+        $device = $request->attributes->get('device');
+        
         // Caching for Polling (No WebSocket dependency)
+        \Illuminate\Support\Facades\Cache::put("last_scanned_rfid_{$device->id}", $request->rfid_uid, 30);
         \Illuminate\Support\Facades\Cache::put('last_scanned_rfid', $request->rfid_uid, 30);
         
-        $device = $request->attributes->get('device');
         // ... (rest of the logic)
         
         
@@ -156,10 +158,16 @@ class AttendanceController extends Controller
     /**
      * Get latest scanned RFID UID for frontend polling.
      */
-    public function getLatestRfid()
+    /**
+     * Get latest scanned RFID UID for frontend polling.
+     */
+    public function getLatestRfid(Request $request)
     {
+        $deviceId = $request->query('device_id');
+        $cacheKey = $deviceId ? "last_scanned_rfid_{$deviceId}" : "last_scanned_rfid";
+        
         return response()->json([
-            'rfid_uid' => \Illuminate\Support\Facades\Cache::get('last_scanned_rfid')
+            'rfid_uid' => \Illuminate\Support\Facades\Cache::get($cacheKey)
         ]);
     }
 }
