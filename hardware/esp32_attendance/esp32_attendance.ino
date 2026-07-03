@@ -103,38 +103,16 @@ void sendDeviceOffline() {
   http.end();
 }
 
-bool lastKnownOnlineState = true;
-
 void webSocketEvent(WStype_t type, uint8_t *payload, size_t length) {
   switch (type) {
   case WStype_DISCONNECTED:
-    Serial.println("[WebSocket] Disconnected");
-
-    // MARK DEVICE AS OFFLINE ONLY IF IT WAS PREVIOUSLY ONLINE
-    if (lastKnownOnlineState) {
-        sendDeviceOffline();
-        lastKnownOnlineState = false;
-    }
-
+    Serial.println("[WebSocket] Disconnected - kanal real-time saja");
     updateLcd("WebSocket OFF", "Reconnecting...");
     break;
 
   case WStype_CONNECTED:
-    Serial.println("[WebSocket] Connected to Reverb!");
-    Serial.print("[WebSocket] Payload: ");
-    Serial.write(payload, length);
-    Serial.println();
-
-    // MARK DEVICE AS ONLINE ONLY IF IT WAS PREVIOUSLY OFFLINE
-    if (!lastKnownOnlineState) {
-        sendDeviceOnline();
-        lastKnownOnlineState = true;
-    }
-
+    Serial.println("[WebSocket] Connected!");
     updateLcd("WebSocket OK!", "Device Online");
-    digitalWrite(LED_GREEN, HIGH);
-    delay(500);
-    digitalWrite(LED_GREEN, LOW);
     break;
 
   case WStype_TEXT:
@@ -174,6 +152,13 @@ void setup() {
 }
 
 void loop() {
+  // Handle HTTP Heartbeat (set to 60 seconds)
+  static unsigned long lastHeartbeat = 0;
+  if (millis() - lastHeartbeat > 60000) {
+    lastHeartbeat = millis();
+    sendDeviceOnline();
+  }
+
   handleWiFiConnection();
   webSocket.loop();
   updateLcd("Silakan Tap", "Kartu RFID");
