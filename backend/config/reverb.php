@@ -18,6 +18,17 @@ return [
     'port' => env('REVERB_PORT', 8080),
     'protocol' => env('REVERB_PROTOCOL', 'http'),
     'debug' => env('APP_DEBUG', false),
+    
+    // Performance tuning
+    'max_connections' => 10000,
+    'max_channels_per_connection' => 100,
+    'max_events_per_minute' => 500,
+    
+    // Heartbeat & keepalive
     'heartbeat_interval' => 45,
     'heartbeat_timeout' => 60,
+    
+    // Connection management
+    'connection_timeout' => 90,
+    'shutdown_timeout' => 30,
 ];
