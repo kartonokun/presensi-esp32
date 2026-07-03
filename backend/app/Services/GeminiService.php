@@ -7,15 +7,41 @@ use Illuminate\Support\Facades\Log;
 
 class GeminiService
 {
+    private const FALLBACK_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
+
     public function generateRecommendation(array $data): string
     {
         $apiKey = config('services.gemini.api_key');
-        $model = config('services.gemini.model', 'gemini-2.0-flash');
+        $primaryModel = config('services.gemini.model', 'gemini-2.0-flash');
 
         if (!$apiKey) {
             return "Kunci API Gemini belum dikonfigurasi. Harap masuk ke menu Pengaturan > Tab Kunci API untuk mengonfigurasi Gemini API Key Anda agar fitur Analitik AI aktif.";
         }
 
+        $prompt = $this->buildPrompt($data);
+        $modelsToTry = array_unique(array_merge([$primaryModel], self::FALLBACK_MODELS));
+
+        foreach ($modelsToTry as $model) {
+            try {
+                $response = Http::timeout(15)->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
+                    'contents' => [['parts' => [['text' => $prompt]]]]
+                ]);
+
+                if ($response->ok()) {
+                    return $response->json()['candidates'][0]['content']['parts'][0]['text'] ?? 'Gagal memproses analisis AI.';
+                }
+
+                Log::warning("Gemini {$model} gagal", ['status' => $response->status()]);
+            } catch (\Exception $e) {
+                Log::warning("Gemini {$model} exception: " . $e->getMessage());
+            }
+        }
+
+        return "Gagal mendapatkan analisis AI. Semua model Gemini tidak tersedia.";
+    }
+
+    private function buildPrompt(array $data): string
+    {
         $prompt = "Anda adalah asisten AI khusus kesiswaan dan bimbingan konseling di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru berdasarkan data berikut:\n\n"
             . "Total Siswa: " . ($data['total_students'] ?? 0) . "\n"
             . "Hadir Hari Ini: " . ($data['present_today'] ?? 0) . "\n"
@@ -31,29 +57,6 @@ class GeminiService
             }
         }
 
-        $prompt .= "\nBerikan rekomendasi dengan format Markdown yang bersih dan rapi. Sebutkan nama siswa secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
-
-        try {
-            $response = Http::post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                'contents' => [
-                    [
-                        'parts' => [
-                            ['text' => $prompt]
-                        ]
-                    ]
-                ]
-            ]);
-
-            if ($response->ok()) {
-                $resData = $response->json();
-                return $resData['candidates'][0]['content']['parts'][0]['text'] ?? 'Gagal memproses analisis AI.';
-            }
-
-            Log::error('Gemini API Error', ['response' => $response->body()]);
-            return "Gagal mendapatkan analisis AI (HTTP Error " . $response->status() . ").";
-        } catch (\Exception $e) {
-            Log::error('Gemini Service Exception', ['error' => $e->getMessage()]);
-            return "Kesalahan sistem saat memanggil layanan AI: " . $e->getMessage();
-        }
+        return $prompt . "\nBerikan rekomendasi dengan format Markdown yang bersih dan rapi. Sebutkan nama siswa secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
     }
 }
