@@ -45,12 +45,16 @@ class AttendanceController extends Controller
         
         // Determine type (in/out) and status (present/late)
         $now = Carbon::now();
-        $type = 'in';
+        $timeIn = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_in', '07:00'));
+        $timeOut = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_out', '15:00'));
+        $lateTolerance = (int) \App\Models\Setting::get('late_tolerance', 15);
+
+        // Determine if In or Out (default In)
+        $type = $now->greaterThanOrEqualTo($timeOut) ? 'out' : 'in';
+
+        // Determine Status (present/late) only for 'in'
         $status = 'present';
-        
-        if ($now->hour >= 13) {
-            $type = 'out';
-        } else if ($now->hour >= 7) {
+        if ($type === 'in' && $now->greaterThan($timeIn->addMinutes($lateTolerance))) {
             $status = 'late';
         }
 
