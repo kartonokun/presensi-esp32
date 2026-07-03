@@ -111,7 +111,13 @@ export default function UsersPage() {
           <Skeleton className="h-10 w-32" />
         </div>
         <div className="nb-card p-6"><Skeleton className="h-10 w-full" /></div>
-        <div className="nb-card"><Skeleton.Table rows={5} /></div>
+        <div className="nb-card overflow-hidden">
+          <table className="w-full">
+            <tbody>
+              <Skeleton.Table rows={5} />
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }

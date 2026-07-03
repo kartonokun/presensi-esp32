@@ -164,7 +164,7 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function getStatus($id)
+    public function getStatus(int $id)
     {
         $device = Device::findOrFail($id);
 
