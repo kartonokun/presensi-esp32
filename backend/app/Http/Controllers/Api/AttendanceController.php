@@ -22,11 +22,15 @@ class AttendanceController extends Controller
         
         
         // Broadcast card scanned immediately for UUID auto-fill in Add Student modal
-        broadcast(new \App\Events\UnregisteredCardScanned(
-            $request->rfid_uid,
-            $device->id,
-            $device->name,
-        ));
+        try {
+            broadcast(new \App\Events\UnregisteredCardScanned(
+                $request->rfid_uid,
+                $device->id,
+                $device->name,
+            ));
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::warning('Broadcasting UnregisteredCardScanned failed', ['error' => $e->getMessage()]);
+        }
         
         $student = \App\Models\Student::where('rfid_uid', $request->rfid_uid)->first();
         
@@ -112,7 +116,11 @@ class AttendanceController extends Controller
         $attendance->load('student'); // Ensure student relationship is loaded for broadcast
 
         // Broadcast to WebSocket clients (React dashboard & public display)
-        broadcast(new AttendanceScanned($attendance))->toOthers();
+        try {
+            broadcast(new AttendanceScanned($attendance))->toOthers();
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::warning('Broadcasting AttendanceScanned failed', ['error' => $e->getMessage()]);
+        }
 
         // Queue notification to parents via WhatsApp & Telegram
         SendAttendanceNotification::dispatch($attendance);

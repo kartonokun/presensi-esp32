@@ -167,6 +167,13 @@ class DeviceController extends Controller
     public function getStatus($id)
     {
         $device = Device::findOrFail($id);
+
+        // Auto-offline: if last heartbeat > 2 minutes, mark as offline
+        if ($device->is_online && $device->last_heartbeat_at && $device->last_heartbeat_at->diffInMinutes(now()) > 2) {
+            $device->update(['is_online' => false]);
+            return response()->json(['is_online' => false]);
+        }
+
         return response()->json([
             'is_online' => (bool) $device->is_online
         ]);
