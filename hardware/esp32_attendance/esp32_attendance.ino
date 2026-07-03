@@ -103,13 +103,18 @@ void sendDeviceOffline() {
   http.end();
 }
 
+bool lastKnownOnlineState = true;
+
 void webSocketEvent(WStype_t type, uint8_t *payload, size_t length) {
   switch (type) {
   case WStype_DISCONNECTED:
     Serial.println("[WebSocket] Disconnected");
 
-    // MARK DEVICE AS OFFLINE
-    sendDeviceOffline();
+    // MARK DEVICE AS OFFLINE ONLY IF IT WAS PREVIOUSLY ONLINE
+    if (lastKnownOnlineState) {
+        sendDeviceOffline();
+        lastKnownOnlineState = false;
+    }
 
     updateLcd("WebSocket OFF", "Reconnecting...");
     break;
@@ -120,8 +125,11 @@ void webSocketEvent(WStype_t type, uint8_t *payload, size_t length) {
     Serial.write(payload, length);
     Serial.println();
 
-    // MARK DEVICE AS ONLINE
-    sendDeviceOnline();
+    // MARK DEVICE AS ONLINE ONLY IF IT WAS PREVIOUSLY OFFLINE
+    if (!lastKnownOnlineState) {
+        sendDeviceOnline();
+        lastKnownOnlineState = true;
+    }
 
     updateLcd("WebSocket OK!", "Device Online");
     digitalWrite(LED_GREEN, HIGH);

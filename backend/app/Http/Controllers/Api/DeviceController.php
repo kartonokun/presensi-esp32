@@ -117,11 +117,11 @@ class DeviceController extends Controller
             ], 404);
         }
 
-        // Update is_online directly - instant response
-        $device->update(['is_online' => true, 'last_heartbeat_at' => now()]);
+        // Update is_online only if currently offline - prevents DB spam
+        if (!$device->is_online) {
+            $device->update(['is_online' => true, 'last_heartbeat_at' => now()]);
+        }
         
-        // No broadcasting - database update is sufficient
-
         return response()->json([
             'status' => 'success',
             'message' => 'Device marked online',
@@ -152,10 +152,10 @@ class DeviceController extends Controller
             ], 404);
         }
 
-        // Update is_online directly - instant response
-        $device->update(['is_online' => false]);
-        
-        // No broadcasting - database update is sufficient
+        // Update is_online only if currently online - prevents DB spam
+        if ($device->is_online) {
+            $device->update(['is_online' => false]);
+        }
 
         return response()->json([
             'status' => 'success',
