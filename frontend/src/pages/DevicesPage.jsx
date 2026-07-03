@@ -11,7 +11,7 @@ export default function DevicesPage() {
   const toast = useToast();
   
   const [showAddForm, setShowAddForm] = useState(false);
-  const [formData, setFormData] = useState({ name: '', location: '' });
+  const [formData, setFormData] = useState({ name: '', type: 'esp32_cam', location: '' });
   
   // Visibility toggling for tokens
   const [visibleTokens, setVisibleTokens] = useState({});
@@ -43,7 +43,7 @@ export default function DevicesPage() {
     try {
       await api.post('/devices', formData);
       toast.success('Perangkat berhasil ditambahkan');
-      setFormData({ name: '', location: '' });
+      setFormData({ name: '', type: 'esp32_cam', location: '' });
       setShowAddForm(false);
       fetchDevices();
     } catch (error) {
@@ -128,6 +128,18 @@ export default function DevicesPage() {
               />
             </div>
             <div className="flex-1 space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider">Tipe Perangkat</label>
+              <select 
+                className="nb-input w-full bg-white"
+                value={formData.type}
+                onChange={(e) => setFormData({...formData, type: e.target.value})}
+              >
+                <option value="esp32_cam">ESP32-CAM (Kamera)</option>
+                <option value="esp32">ESP32 Biasa (Tanpa Kamera)</option>
+                <option value="esp8266">NodeMCU ESP8266 (Tanpa Kamera)</option>
+              </select>
+            </div>
+            <div className="flex-1 space-y-2">
               <label className="text-[11px] font-bold uppercase tracking-wider">Lokasi</label>
               <input 
                 type="text" 
@@ -184,9 +196,14 @@ export default function DevicesPage() {
               <div className="p-6 space-y-4">
                 <div>
                   <h3 className="text-xl font-black text-[#0d0d0d] truncate">{device.name}</h3>
-                  <p className="text-sm font-bold text-gray-500 mt-1 flex items-center gap-1">
-                    <Signal size={14} /> {device.location}
-                  </p>
+                  <div className="flex flex-wrap gap-3 mt-2">
+                    <p className="text-sm font-bold text-gray-500 flex items-center gap-1">
+                      <Signal size={14} /> {device.location}
+                    </p>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-gray-200 border border-gray-400 text-gray-700">
+                      {device.type === 'esp32_cam' ? 'ESP32-CAM' : device.type === 'esp8266' ? 'ESP8266' : 'ESP32'}
+                    </span>
+                  </div>
                 </div>
                 
                 <div className="bg-[#f4f4f5] border-[2px] border-black rounded-lg p-3 flex justify-between items-center gap-2">

@@ -20,11 +20,13 @@ class DeviceController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'type' => 'required|in:esp32_cam,esp32,esp8266',
             'location' => 'required|string|max:255',
         ]);
 
         $device = Device::create([
             'name' => $validated['name'],
+            'type' => $validated['type'],
             'location' => $validated['location'],
             'device_token' => Str::random(32), // Auto generate secure token
             'is_active' => true,
@@ -40,6 +42,7 @@ class DeviceController extends Controller
     {
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
+            'type' => 'sometimes|in:esp32_cam,esp32,esp8266',
             'location' => 'sometimes|string|max:255',
             'is_active' => 'sometimes|boolean',
         ]);

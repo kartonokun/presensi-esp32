@@ -8,6 +8,7 @@ class Device extends Model
 {
     protected $fillable = [
         'name',
+        'type',
         'device_token',
         'location',
         'is_active',

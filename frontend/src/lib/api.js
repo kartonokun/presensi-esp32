@@ -16,4 +16,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Jika server merespons dengan 401 Unauthorized (token kedaluwarsa atau tidak valid)
+    if (error.response && error.response.status === 401) {
+      // Pastikan bukan saat proses login (biarkan AuthContext menangani error login)
+      if (error.config.url !== '/login') {
+        localStorage.removeItem('admin_token');
+        window.location.href = '/';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default api;
