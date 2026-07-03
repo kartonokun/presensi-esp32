@@ -34,12 +34,25 @@ const char* password = "Kartono@";
 const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
 const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama dengan token Device di DB
 
+// --- ALIAS PIN D-FORMAT (Untuk mempermudah penyesuaian pin) ---
+// Sesuaikan angka di sebelah kanan dengan GPIO ESP32 yang Anda pakai
+#define D1  5   // Default: MFRC522 SDA (GPIO 5)
+#define D2  4   // Default: LED Merah (GPIO 4)
+#define D3  17  // Default: MFRC522 RST (GPIO 17)
+#define D4  2   // Default: LED Hijau (GPIO 2)
+#define D5  18  // Default: MFRC522 SCK (GPIO 18)
+#define D6  19  // Default: MFRC522 MISO (GPIO 19)
+#define D7  23  // Default: MFRC522 MOSI (GPIO 23)
+#define D8  15  // Default: Buzzer (GPIO 15)
+#define D9  21  // Default: LCD SDA (GPIO 21)
+#define D10 22  // Default: LCD SCL (GPIO 22)
+
 // --- PINOUT HARDWARE ---
-#define SS_PIN    5
-#define RST_PIN   17 // Dipindah dari 22 agar tidak bentrok dengan SCL I2C (GPIO 22)
-#define LED_GREEN 2
-#define LED_RED   4
-#define BUZZER    15
+#define SS_PIN    D1
+#define RST_PIN   D3
+#define LED_GREEN D4
+#define LED_RED   D2
+#define BUZZER    D8
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
 
