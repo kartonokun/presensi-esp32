@@ -29,6 +29,8 @@ Pilih skema di bawah ini sesuai dengan board (mikrokontroler) yang Anda gunakan.
 ### Varian A: ESP32 Biasa (WROOM-32 / DevKit v1)
 Gunakan *firmware*: `hardware/esp32_attendance/esp32_attendance.ino`
 
+![ESP32 DevKit V1 Pinout](https://www.espboards.dev/img/Tx3ji4gVje-1000.png)
+
 | Komponen (MFRC522 / LED / Buzzer / LCD) | Pin ESP32 (GPIO) | Label Board (Silkscreen) | Deskripsi |
 | :--- | :--- | :--- | :--- |
 | **VCC (RFID & LCD)** | **3.3V / 5V** | **3V3 / VIN** | Catu daya (RFID wajib 3.3V, LCD 5V/3.3V) |
