@@ -28,75 +28,82 @@ class AiController extends Controller
             ]);
         }
 
-        // Calculate statistics
-        $totalStudents = Student::count();
-        $today = Carbon::today();
-        
-        $presentToday = Attendance::whereDate('scanned_at', $today)->where('status', 'present')->count();
-        $lateToday = Attendance::whereDate('scanned_at', $today)->where('status', 'late')->count();
-        
-        // Find students at risk (< 85% attendance)
-        $studentsAtRisk = [];
-        $students = Student::all();
-        
-        foreach ($students as $student) {
-            $totalDays = Attendance::where('student_id', $student->id)->where('type', 'in')->count();
-            $presentDays = Attendance::where('student_id', $student->id)->where('type', 'in')->where('status', 'present')->count();
+        // Cache for 1 hour to prevent heavy recalculations
+        return response()->json(cache()->remember('ai_recommendation_data', 3600, function () {
+            $totalStudents = Student::count();
+            $today = Carbon::today();
             
-            $rate = $totalDays > 0 ? round(($presentDays / $totalDays) * 100) : 100;
-            $lateCount = Attendance::where('student_id', $student->id)->where('status', 'late')->count();
+            $presentToday = Attendance::whereDate('scanned_at', $today)->where('status', 'present')->count();
+            $lateToday = Attendance::whereDate('scanned_at', $today)->where('status', 'late')->count();
             
-            if ($rate < 85 || $lateCount > 2) {
-                $studentsAtRisk[] = [
-                    'name' => $student->name,
-                    'class_name' => $student->class_name,
-                    'attendance_rate' => $rate,
-                    'late_count' => $lateCount
-                ];
+            // Limit processing to last 100 students if too many to prevent hang
+            $students = Student::limit(100)->get();
+            $studentsAtRisk = [];
+            
+            foreach ($students as $student) {
+                $totalDays = Attendance::where('student_id', $student->id)->where('type', 'in')->count();
+                $presentDays = Attendance::where('student_id', $student->id)->where('type', 'in')->where('status', 'present')->count();
+                
+                $rate = $totalDays > 0 ? round(($presentDays / $totalDays) * 100) : 100;
+                $lateCount = Attendance::where('student_id', $student->id)->where('status', 'late')->count();
+                
+                if ($rate < 85 || $lateCount > 2) {
+                    $studentsAtRisk[] = [
+                        'name' => $student->name,
+                        'class_name' => $student->class_name,
+                        'attendance_rate' => $rate,
+                        'late_count' => $lateCount
+                    ];
+                }
             }
-        }
 
-        $avgRate = 95; // default simulation
-        if ($totalStudents > 0) {
-            $totalScans = Attendance::where('type', 'in')->count();
-            $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
-            if ($totalScans > 0) {
-                $avgRate = round(($totalPresents / $totalScans) * 100);
+            $avgRate = 95;
+            if ($totalStudents > 0) {
+                $totalScans = Attendance::where('type', 'in')->count();
+                $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
+                if ($totalScans > 0) {
+                    $avgRate = round(($totalPresents / $totalScans) * 100);
+                }
             }
-        }
-        
-        $insights = [
-            'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
-            'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
-            'needs_attention' => count($studentsAtRisk),
-        ];
+            $payload = [
+                'total_students' => $totalStudents,
+                'present_today' => $presentToday,
+                'late_today' => $lateToday,
+                'attendance_rate' => $avgRate,
+                'students_at_risk' => $studentsAtRisk
+            ];
 
-        $payload = [
-            'total_students' => $totalStudents,
-            'present_today' => $presentToday,
-            'late_today' => $lateToday,
-            'attendance_rate' => $avgRate,
-            'students_at_risk' => $studentsAtRisk
-        ];
+            $recommendation = $this->generateRecommendationForPayload($payload);
 
-        $recommendation = $this->geminiService->generateRecommendation($payload);
+            // Save recommendation to database
+            AiRecommendation::create([
+                'category' => 'attendance_analysis',
+                'recommendation' => $recommendation,
+                'raw_data' => [
+                    'payload' => $payload,
+                    'insights' => [
+                        'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
+                        'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
+                        'needs_attention' => count($studentsAtRisk),
+                    ]
+                ],
+                'generated_at' => Carbon::now(),
+            ]);
 
-        // Save recommendation to database
-        AiRecommendation::create([
-            'category' => 'attendance_analysis',
-            'recommendation' => $recommendation,
-            'raw_data' => [
-                'payload' => $payload,
-                'insights' => $insights
-            ],
-            'generated_at' => Carbon::now(),
-        ]);
+            return [
+                'recommendation' => $recommendation,
+                'insights' => [
+                    'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
+                    'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
+                    'needs_attention' => count($studentsAtRisk),
+                ],
+                'cached' => false
+            ];
+        }));
+    }
 
-        return response()->json([
-            'status' => 'success',
-            'recommendation' => $recommendation,
-            'insights' => $insights,
-            'cached' => false
-        ]);
+    private function generateRecommendationForPayload(array $payload)
+    {
+        return $this->geminiService->generateRecommendation($payload);
     }
 }

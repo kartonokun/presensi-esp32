@@ -20,14 +20,17 @@ class AttendanceController extends Controller
         // Device already resolved and validated by VerifyDeviceToken middleware — no extra DB query needed
         $device = $request->attributes->get('device');
         
-        $student = Student::where('rfid_uid', $request->rfid_uid)->first();
+        
+        // Broadcast card scanned immediately for UUID auto-fill in Add Student modal
+        broadcast(new \App\Events\UnregisteredCardScanned(
+            $request->rfid_uid,
+            $device->id,
+            $device->name,
+        ));
+        
+        $student = \App\Models\Student::where('rfid_uid', $request->rfid_uid)->first();
         
         if (!$student) {
-            broadcast(new \App\Events\UnregisteredCardScanned(
-                $request->rfid_uid,
-                $device->id,
-                $device->name,
-            ))->toOthers();
             return response()->json(['status' => 'failed', 'message' => 'Kartu tidak terdaftar'], 404);
         }
         
@@ -40,6 +43,44 @@ class AttendanceController extends Controller
             $type = 'out';
         } else if ($now->hour >= 7) {
             $status = 'late';
+        }
+
+        // **ANTI-DUPLIKASI: Cek apakah sudah absen hari ini dengan tipe yang sama**
+        $today = $now->toDateString();
+        $existingAttendance = Attendance::where('student_id', $student->id)
+            ->where('type', $type)
+            ->whereDate('scanned_at', $today)
+            ->first();
+
+        if ($existingAttendance) {
+            // Sudah absen dengan tipe yang sama hari ini
+            $message = $type === 'in' ? 'Sudah absen pagi' : 'Sudah absen sore';
+            return response()->json([
+                'status' => 'duplicate',
+                'message' => $message,
+                'student' => $student->name,
+                'type' => $type,
+                'scanned_at' => $now->toTimeString()
+            ], 200); // Return 200 agar ESP32 tidak error
+        }
+
+        // **CEK LOGIKA MASUK/PULANG**
+        // Jika ada IN tapi belum jam pulang (13:00) → cegah
+        if ($type === 'out') {
+            $hasIN = Attendance::where('student_id', $student->id)
+                ->where('type', 'in')
+                ->whereDate('scanned_at', $today)
+                ->exists();
+            
+            if (!$hasIN) {
+                return response()->json([
+                    'status' => 'warning',
+                    'message' => 'Belum masuk hari ini',
+                    'student' => $student->name,
+                    'type' => $type,
+                    'scanned_at' => $now->toTimeString()
+                ], 200);
+            }
         }
 
         // Handle optional photo upload from ESP32-CAM (Base64 or multipart/form-data)
@@ -56,6 +97,8 @@ class AttendanceController extends Controller
             \Illuminate\Support\Facades\Storage::disk('public')->put($fileName, $imageBase64);
             $photoPath = $fileName;
         }
+
+        $device->update(['last_seen_at' => now()]);
 
         $attendance = Attendance::create([
             'student_id' => $student->id,
@@ -76,6 +119,7 @@ class AttendanceController extends Controller
 
         return response()->json([
             'status' => 'success',
+            'message' => $type === 'in' ? 'Absen masuk berhasil' : 'Absen pulang berhasil',
             'student' => $student->name,
             'type' => $type,
             'scanned_at' => $now->toTimeString(),

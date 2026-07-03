@@ -39,7 +39,7 @@ class AttendanceScanned implements ShouldBroadcast
             'device'      => $this->attendance->device->location,
             'type'        => $this->attendance->type,
             'status'      => $this->attendance->status,
-            'scanned_at'  => $this->attendance->scanned_at->toISOString(),
+            'scanned_at'  => $this->attendance->scanned_at instanceof \DateTime ? $this->attendance->scanned_at->format('c') : (string) $this->attendance->scanned_at,
             'photo_url'   => $this->attendance->photo_url,
             'device_id'   => $this->attendance->device_id,
         ];

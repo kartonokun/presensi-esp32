@@ -13,60 +13,73 @@ class DashboardController extends Controller
 {
     public function stats()
     {
-        $totalStudents = Student::count();
-        $today = Carbon::today();
-        
-        $presentToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'present')->count();
-        $lateToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'late')->count();
-        
-        $attendanceRate = 100;
-        $totalScans = Attendance::where('type', 'in')->count();
-        $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
-        
-        if ($totalScans > 0) {
-            $attendanceRate = round(($totalPresents / $totalScans) * 100);
-        }
+        // Cache for 60 seconds
+        return response()->json(cache()->remember('dashboard_stats_overall', 60, function () {
+            $totalStudents = Student::count();
+            $today = Carbon::today();
+            
+            $presentToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'present')->count();
+            $lateToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'late')->count();
+            
+            $attendanceRate = 100;
+            $totalScans = Attendance::where('type', 'in')->count();
+            $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
+            
+            if ($totalScans > 0) {
+                $attendanceRate = round(($totalPresents / $totalScans) * 100);
+            }
 
-        return response()->json([
-            'total_students' => $totalStudents,
-            'present_today' => $presentToday,
-            'late_today' => $lateToday,
-            'attendance_rate' => $attendanceRate,
-        ]);
+            return [
+                'total_students' => $totalStudents,
+                'present_today' => $presentToday,
+                'late_today' => $lateToday,
+                'attendance_rate' => $attendanceRate,
+            ];
+        }));
     }
 
     public function today()
     {
         $today = Carbon::today();
-        $attendance = Attendance::with(['student', 'device'])
-            ->whereDate('scanned_at', $today)
-            ->orderBy('scanned_at', 'desc')
-            ->paginate(50);
-
-        return response()->json($attendance);
+        
+        // Cache for 5 seconds to prevent polling hammering
+        $cacheKey = 'attendance_today_' . $today->format('Y-m-d');
+        
+        return response()->json(cache()->remember($cacheKey, 5, function () use ($today) {
+            return Attendance::with(['student', 'device'])
+                ->whereDate('scanned_at', $today)
+                ->orderBy('scanned_at', 'desc')
+                ->take(50)
+                ->get();
+        }));
     }
 
     public function attendance(Request $request)
     {
-        $query = Attendance::with(['student', 'device'])->orderBy('scanned_at', 'desc');
+        // Cache list results for 30 seconds
+        $cacheKey = 'attendance_list_' . md5($request->fullUrl());
+        
+        return response()->json(cache()->remember($cacheKey, 30, function () use ($request) {
+            $query = Attendance::with(['student', 'device'])->orderBy('scanned_at', 'desc');
 
-        if ($request->filled('date')) {
-            $query->whereDate('scanned_at', $request->date);
-        }
+            if ($request->filled('date')) {
+                $query->whereDate('scanned_at', $request->date);
+            }
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
-        }
+            if ($request->filled('type')) {
+                $query->where('type', $request->type);
+            }
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->whereHas('student', function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('nisn', 'like', "%{$search}%");
-            });
-        }
+            if ($request->filled('search')) {
+                $search = $request->search;
+                $query->whereHas('student', function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('nisn', 'like', "%{$search}%");
+                });
+            }
 
-        return response()->json($query->paginate(50));
+            return $query->paginate(50);
+        }));
     }
 
     public function students(Request $request)

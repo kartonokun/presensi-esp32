@@ -55,6 +55,11 @@ use App\Http\Controllers\Api\DeviceController;
 Route::get('/devices', [DeviceController::class, 'index']);
 Route::post('/devices', [DeviceController::class, 'store']);
 Route::put('/devices/{device}', [DeviceController::class, 'update']);
+Route::post('/devices/{device}/generate-token', [DeviceController::class, 'generateToken']);
+Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
+Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
+Route::post('/devices/online-by-token', [DeviceController::class, 'onlineByToken']);
+Route::post('/devices/offline-by-token', [DeviceController::class, 'offlineByToken']);
 Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
 
 // Settings

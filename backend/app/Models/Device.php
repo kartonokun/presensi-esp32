@@ -12,7 +12,26 @@ class Device extends Model
         'device_token',
         'location',
         'is_active',
+        'last_seen_at',
+        'is_online',
+        'last_heartbeat_at',
     ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+        'is_online' => 'boolean',
+        'last_seen_at' => 'datetime',
+        'last_heartbeat_at' => 'datetime',
+    ];
+
+    protected $appends = ['is_online'];
+
+    public function getIsOnlineAttribute()
+    {
+        // Return WebSocket connection status (real-time)
+        // This is updated by DeviceConnected/DeviceDisconnected events
+        return (bool) ($this->attributes['is_online'] ?? false);
+    }
 
     public function attendances()
     {

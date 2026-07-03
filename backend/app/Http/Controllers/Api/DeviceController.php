@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Events\DeviceConnected;
+use App\Events\DeviceDisconnected;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -55,12 +57,111 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function destroy(Device $device)
+
+
+
+    public function generateToken(Device $device)
     {
-        $device->delete();
+        $device->device_token = Str::random(32);
+        $device->save();
 
         return response()->json([
-            'message' => 'Perangkat berhasil dihapus'
+            'message' => 'Token API perangkat berhasil diperbarui',
+            'device' => $device
+        ]);
+    }
+
+    public function online(Device $device)
+    {
+        DeviceConnected::dispatch($device);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Device marked online',
+            'device' => $device
+        ]);
+    }
+
+    public function offline(Device $device)
+    {
+        DeviceDisconnected::dispatch($device);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Device marked offline',
+            'device' => $device
+        ]);
+    }
+
+    /**
+     * Mark device as online using device token (for ESP32 WebSocket auth)
+     */
+    public function onlineByToken(Request $request)
+    {
+        $token = $request->header('X-Device-Token');
+        
+        if (!$token) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Device token required'
+            ], 400);
+        }
+
+        $device = Device::where('device_token', $token)->first();
+
+        if (!$device) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Device not found'
+            ], 404);
+        }
+
+        // Update is_online directly - instant response
+        $device->update(['is_online' => true, 'last_heartbeat_at' => now()]);
+        
+        // Broadcast for real-time dashboard update (MySQL is fast, no timeout)
+        DeviceConnected::dispatch($device);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Device marked online',
+            'device' => $device
+        ]);
+    }
+
+    /**
+     * Mark device as offline using device token (for ESP32 WebSocket auth)
+     */
+    public function offlineByToken(Request $request)
+    {
+        $token = $request->header('X-Device-Token');
+        
+        if (!$token) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Device token required'
+            ], 400);
+        }
+
+        $device = Device::where('device_token', $token)->first();
+
+        if (!$device) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Device not found'
+            ], 404);
+        }
+
+        // Update is_online directly - instant response
+        $device->update(['is_online' => false]);
+        
+        // Broadcast for real-time dashboard update
+        DeviceDisconnected::dispatch($device);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Device marked offline',
+            'device' => $device
         ]);
     }
 }

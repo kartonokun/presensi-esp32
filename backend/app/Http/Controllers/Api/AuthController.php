@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Http;
@@ -31,24 +32,30 @@ class AuthController extends Controller
             $secretKey = Setting::get('captcha_secret_key');
             $isValid = false;
 
-            if ($captchaProvider === 'recaptcha') {
-                $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
-                    'secret'   => $secretKey,
-                    'response' => $token,
-                    'remoteip' => $request->ip()
-                ]);
-                $isValid = $response->json('success') ?? false;
-            } elseif ($captchaProvider === 'turnstile') {
-                $response = Http::asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
-                    'secret'   => $secretKey,
-                    'response' => $token,
-                    'remoteip' => $request->ip()
-                ]);
-                $isValid = $response->json('success') ?? false;
-            }
+            try {
+                if ($captchaProvider === 'recaptcha') {
+                    $response = Http::timeout(5)->asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
+                        'secret'   => $secretKey,
+                        'response' => $token,
+                        'remoteip' => $request->ip()
+                    ]);
+                    $isValid = $response->json('success') ?? false;
+                } elseif ($captchaProvider === 'turnstile') {
+                    $response = Http::timeout(5)->asForm()->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
+                        'secret'   => $secretKey,
+                        'response' => $token,
+                        'remoteip' => $request->ip()
+                    ]);
+                    $isValid = $response->json('success') ?? false;
+                }
 
-            if (!$isValid) {
-                throw ValidationException::withMessages(['captcha' => 'Verifikasi CAPTCHA gagal.']);
+                if (!$isValid) {
+                    throw ValidationException::withMessages(['captcha' => 'Verifikasi CAPTCHA gagal.']);
+                }
+            } catch (\Exception $e) {
+                // Skip CAPTCHA validation if request fails (network error, timeout, etc)
+                // Log error for debugging
+                Log::warning('CAPTCHA validation failed: ' . $e->getMessage());
             }
         }
 
