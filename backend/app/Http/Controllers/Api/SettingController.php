@@ -60,6 +60,8 @@ class SettingController extends Controller
         ['key' => 'telegram_chat_id',      'label' => 'Telegram Chat ID',      'group' => 'telegram', 'desc' => 'ID User/Grup tujuan untuk menerima notifikasi absensi'],
         // Gemini AI
         ['key' => 'gemini_api_key',        'label' => 'Gemini API Key',        'group' => 'ai',       'desc' => 'Dapatkan secara gratis dari aistudio.google.com/app/apikey'],
+        // OpenRouter Fallback AI
+        ['key' => 'openrouter_api_key',    'label' => 'OpenRouter API Key',    'group' => 'ai',       'desc' => 'Dapatkan secara gratis dari openrouter.ai (fallback untuk Gemini)'],
         // Security / CAPTCHA
         ['key' => 'captcha_provider',       'label' => 'Provider CAPTCHA',      'group' => 'security', 'secret' => false, 'type' => 'select', 'options' => ['none' => 'Nonaktifkan', 'recaptcha' => 'Google reCAPTCHA v2', 'turnstile' => 'Cloudflare Turnstile'], 'desc' => 'Amankan halaman login dari bot'],
         ['key' => 'captcha_site_key',       'label' => 'Site Key / Public Key', 'group' => 'security', 'secret' => false, 'desc' => 'Kunci publik untuk frontend'],
