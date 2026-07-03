@@ -60,6 +60,7 @@ Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
 Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
 Route::post('/devices/online-by-token', [DeviceController::class, 'onlineByToken']);
 Route::post('/devices/offline-by-token', [DeviceController::class, 'offlineByToken']);
+Route::get('/devices/{id}/status', [DeviceController::class, 'getStatus']);
 Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
 
 // Settings

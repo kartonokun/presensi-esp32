@@ -163,4 +163,12 @@ class DeviceController extends Controller
             'device' => $device
         ]);
     }
+
+    public function getStatus($id)
+    {
+        $device = Device::findOrFail($id);
+        return response()->json([
+            'is_online' => (bool) $device->is_online
+        ]);
+    }
 }
