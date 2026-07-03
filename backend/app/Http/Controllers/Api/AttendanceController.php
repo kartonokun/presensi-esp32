@@ -44,17 +44,21 @@ class AttendanceController extends Controller
         }
         
         // Determine type (in/out) and status (present/late)
-        $now = Carbon::now();
-        $timeIn = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_in', '07:00'));
-        $timeOut = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_out', '15:00'));
+        $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
+        $now = Carbon::now($timezone);
+        $timeIn = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_in', '07:00'), $timezone);
+        $timeOut = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_out', '15:00'), $timezone);
         $lateTolerance = (int) \App\Models\Setting::get('late_tolerance', 15);
 
         // Determine if In or Out (default In)
         $type = $now->greaterThanOrEqualTo($timeOut) ? 'out' : 'in';
 
+        // Log for debugging
+        \Illuminate\Support\Facades\Log::info("Scan attempt", ['now' => $now->toTimeString(), 'type' => $type, 'timeOut' => $timeOut->toTimeString()]);
+
         // Determine Status (present/late) only for 'in'
         $status = 'present';
-        if ($type === 'in' && $now->greaterThan($timeIn->addMinutes($lateTolerance))) {
+        if ($type === 'in' && $now->greaterThan($timeIn->copy()->addMinutes($lateTolerance))) {
             $status = 'late';
         }
 

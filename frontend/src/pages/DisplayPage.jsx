@@ -17,53 +17,20 @@ export default function DisplayPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch initial data, devices list, and listen to WebSocket
+  // Fetch initial data, devices list, and start polling for new scans
   useEffect(() => {
     fetchDevices();
     fetchLatest(selectedDeviceId);
 
-    if (window.Echo && !connectedRef.current) {
-      window.Echo.channel('attendance')
-        .listen('.attendance.scanned', (e) => {
-          handleNewScan(e);
-        });
-      connectedRef.current = true;
-    }
+    // Polling setiap 2 detik untuk menangkap absensi baru
+    const interval = setInterval(() => {
+      fetchLatest(selectedDeviceId);
+    }, 2000);
 
-    return () => {
-      if (window.Echo && connectedRef.current) {
-        window.Echo.leaveChannel('attendance');
-        connectedRef.current = false;
-      }
-    };
+    return () => clearInterval(interval);
   }, [selectedDeviceId]);
 
-  const fetchDevices = async () => {
-    try {
-      const response = await api.get('/public/devices');
-      setDevices(response.data);
-    } catch (error) {
-      console.error('Failed to fetch devices', error);
-    }
-  };
-
-  const fetchLatest = async (deviceId) => {
-    try {
-      const response = await api.get('/public/attendances/latest', {
-        params: { device_id: deviceId }
-      });
-      setAttendances(response.data);
-    } catch (error) {
-      console.error('Failed to fetch latest attendances', error);
-    }
-  };
-
   const handleNewScan = (scan) => {
-    // If a device is selected, only process scans for this device
-    if (selectedDeviceId && Number(scan.device_id) !== Number(selectedDeviceId)) {
-      return;
-    }
-
     // Show large view for 15 seconds, then clear
     setLatestScan(scan);
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -73,10 +40,22 @@ export default function DisplayPage() {
     }, 15000);
 
     setAttendances(prev => {
+      // Pastikan data baru tidak duplikat di sidebar
+      if (prev.length > 0 && prev[0].id === scan.id) return prev;
       const newArr = [scan, ...prev];
       return newArr.slice(0, 5); // Keep only last 5 in sidebar
     });
   };
+
+  // Compare old attendances with new ones to detect new scans for handleNewScan
+  useEffect(() => {
+    if (attendances.length > 0) {
+       // Cek apakah data terbaru berbeda dengan data yang terakhir diproses di latestScan
+       if (!latestScan || (attendances[0].id !== latestScan.id)) {
+           handleNewScan(attendances[0]);
+       }
+    }
+  }, [attendances]);
 
   const handleDeviceChange = (e) => {
     const val = e.target.value;

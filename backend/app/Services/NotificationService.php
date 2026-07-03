@@ -23,7 +23,8 @@ class NotificationService
 
     private function sendViaFonnte(string $phoneNumber, string $message): bool
     {
-        $token = config('services.fonnte.token');
+        // Prioritize DB settings, fallback to config/env
+        $token = \App\Models\Setting::get('fonnte_token') ?? config('services.fonnte.token');
 
         if (!$token) {
             Log::warning('Fonnte token not configured. Skipping WhatsApp notification.');
@@ -53,8 +54,9 @@ class NotificationService
 
     private function sendViaWaOfficial(string $phoneNumber, string $message): bool
     {
-        $token = config('services.whatsapp.official_token');
-        $phoneId = config('services.whatsapp.official_phone_id');
+        // Prioritize DB settings, fallback to config/env
+        $token = \App\Models\Setting::get('wa_official_token') ?? config('services.whatsapp.official_token');
+        $phoneId = \App\Models\Setting::get('wa_official_phone_id') ?? config('services.whatsapp.official_phone_id');
 
         if (!$token || !$phoneId) {
             Log::warning('WA Official credentials not configured. Skipping notification.');
@@ -94,7 +96,8 @@ class NotificationService
      */
     public function sendTelegram(string $chatId, string $message): bool
     {
-        $token = config('services.telegram.bot_token');
+        // Prioritize DB settings, fallback to config/env
+        $token = \App\Models\Setting::get('telegram_bot_token') ?? config('services.telegram.bot_token');
 
         if (!$token) {
             Log::warning('Telegram bot token not configured. Skipping Telegram notification.');

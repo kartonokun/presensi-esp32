@@ -40,7 +40,8 @@ class GeminiService
 
     private function tryGemini(string $prompt): ?string
     {
-        $apiKey = config('services.gemini.api_key');
+        // Prioritize DB settings, fallback to config/env
+        $apiKey = \App\Models\Setting::get('gemini_api_key') ?? config('services.gemini.api_key');
         if (!$apiKey) {
             Log::warning('Gemini API key tidak dikonfigurasi');
             return null;
@@ -77,7 +78,8 @@ class GeminiService
 
     private function tryOpenRouter(string $prompt): ?string
     {
-        $apiKey = config('services.openrouter.api_key');
+        // Prioritize DB settings, fallback to config/env
+        $apiKey = \App\Models\Setting::get('openrouter_api_key') ?? config('services.openrouter.api_key');
         if (!$apiKey) {
             Log::warning('OpenRouter API key tidak dikonfigurasi, skipping fallback');
             return null;
