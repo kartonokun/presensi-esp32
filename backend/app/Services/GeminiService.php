@@ -7,37 +7,111 @@ use Illuminate\Support\Facades\Log;
 
 class GeminiService
 {
-    private const FALLBACK_MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
+    private const GEMINI_MODELS = [
+        'gemini-2.0-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
+        'gemini-pro'
+    ];
+
+    private const OPENROUTER_MODELS = [
+        'meta-llama/llama-2-7b-chat',
+        'mistralai/mistral-7b-instruct',
+    ];
 
     public function generateRecommendation(array $data): string
     {
-        $apiKey = config('services.gemini.api_key');
-        $primaryModel = config('services.gemini.model', 'gemini-2.0-flash');
+        $prompt = $this->buildPrompt($data);
 
-        if (!$apiKey) {
-            return "Kunci API Gemini belum dikonfigurasi. Harap masuk ke menu Pengaturan > Tab Kunci API untuk mengonfigurasi Gemini API Key Anda agar fitur Analitik AI aktif.";
+        $geminiResult = $this->tryGemini($prompt);
+        if ($geminiResult !== null) {
+            return $geminiResult;
         }
 
-        $prompt = $this->buildPrompt($data);
-        $modelsToTry = array_unique(array_merge([$primaryModel], self::FALLBACK_MODELS));
+        Log::info('Gemini failed, trying OpenRouter fallback');
+        $openrouterResult = $this->tryOpenRouter($prompt);
+        if ($openrouterResult !== null) {
+            return $openrouterResult;
+        }
+
+        Log::error('Semua AI provider gagal');
+        return "Gagal mendapatkan analisis AI. Semua provider tidak tersedia. Silakan cek konfigurasi API Key atau coba lagi nanti.";
+    }
+
+    private function tryGemini(string $prompt): ?string
+    {
+        $apiKey = config('services.gemini.api_key');
+        if (!$apiKey) {
+            Log::warning('Gemini API key tidak dikonfigurasi');
+            return null;
+        }
+
+        $primaryModel = config('services.gemini.model', 'gemini-2.0-flash');
+        $modelsToTry = array_unique(array_merge([$primaryModel], self::GEMINI_MODELS));
 
         foreach ($modelsToTry as $model) {
             try {
-                $response = Http::timeout(15)->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                    'contents' => [['parts' => [['text' => $prompt]]]]
-                ]);
+                $response = Http::timeout(15)->post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}",
+                    ['contents' => [['parts' => [['text' => $prompt]]]]]
+                );
 
                 if ($response->ok()) {
                     return $response->json()['candidates'][0]['content']['parts'][0]['text'] ?? 'Gagal memproses analisis AI.';
                 }
 
-                Log::warning("Gemini {$model} gagal", ['status' => $response->status()]);
+                $statusCode = $response->status();
+                Log::warning("Gemini {$model} gagal (HTTP {$statusCode})");
+
+                if (in_array($statusCode, [400, 429, 503])) {
+                    continue;
+                }
             } catch (\Exception $e) {
                 Log::warning("Gemini {$model} exception: " . $e->getMessage());
+                continue;
             }
         }
 
-        return "Gagal mendapatkan analisis AI. Semua model Gemini tidak tersedia.";
+        return null;
+    }
+
+    private function tryOpenRouter(string $prompt): ?string
+    {
+        $apiKey = config('services.openrouter.api_key');
+        if (!$apiKey) {
+            Log::warning('OpenRouter API key tidak dikonfigurasi, skipping fallback');
+            return null;
+        }
+
+        foreach (self::OPENROUTER_MODELS as $model) {
+            try {
+                $response = Http::timeout(15)->withHeaders([
+                    'Authorization' => "Bearer {$apiKey}",
+                    'HTTP-Referer' => config('app.url', 'http://localhost'),
+                ])->post('https://openrouter.ai/api/v1/chat/completions', [
+                    'model' => $model,
+                    'messages' => [['role' => 'user', 'content' => $prompt]],
+                    'temperature' => 0.7,
+                    'max_tokens' => 1000,
+                ]);
+
+                if ($response->ok()) {
+                    $resData = $response->json();
+                    $content = $resData['choices'][0]['message']['content'] ?? null;
+                    if ($content) return $content;
+                }
+
+                $statusCode = $response->status();
+                Log::warning("OpenRouter {$model} gagal (HTTP {$statusCode})");
+
+                if (in_array($statusCode, [429, 503])) continue;
+            } catch (\Exception $e) {
+                Log::warning("OpenRouter {$model} exception: " . $e->getMessage());
+                continue;
+            }
+        }
+
+        return null;
     }
 
     private function buildPrompt(array $data): string
