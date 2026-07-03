@@ -62,7 +62,7 @@ export default function StudentsPage() {
   useEffect(() => {
     if (!formModal.isOpen) return;
     api.get('/devices').then(res => {
-      const active = (res.data.devices ?? []).filter(d => d.is_active);
+      const active = (res.data.devices ?? []).filter(d => d.is_online);
       setDevices(active);
     }).catch(() => setDevices([]));
     // Reset device selector on each open
@@ -83,20 +83,16 @@ export default function StudentsPage() {
 
     const channel = echo.channel('attendance');
 
-    channel.listen('.unregistered.scanned', (event) => {
-      // If a device filter is selected, ignore events from other devices
-      const selectedId = scanDeviceIdRef.current;
-      if (selectedId !== '' && String(event.device_id) !== String(selectedId)) return;
-
+    const listener = channel.listen('.unregistered.scanned', (event) => {
+      console.log('✅ RFID Event Received:', event);
       setFormModal(prev => ({
         ...prev,
         formData: { ...prev.formData, rfid_uid: event.rfid_uid }
       }));
-      const src = event.device_name ? ` (${event.device_name})` : '';
       addToast({
         type: 'success',
         title: 'Kartu Terdeteksi!',
-        message: `RFID UID ${event.rfid_uid} otomatis dimasukkan${src}.`
+        message: `RFID UID: ${event.rfid_uid}`
       });
     });
 

@@ -16,6 +16,7 @@
 
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
+#include <WebSocketsClient.h>
 #include <SPI.h>
 #include <MFRC522.h>
 #include <WiFiClient.h>
@@ -31,6 +32,12 @@ const char* password = "Kartono@";
 // Ganti IP dengan IP lokal laptop/server (bukan 0.0.0.0 atau localhost)
 const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
 const char* deviceToken = "TOKEN_DEVICE_ANDA_DI_SINI"; // Masukkan token device dari DB
+
+// --- WEBSOCKET CONFIG ---
+const char* websocketServer = "10.114.157.155"; // IP server (tanpa http://)
+const int websocketPort = 8080; // Port Reverb WebSocket
+const char* websocketPath = "/app/a7f3c8e2b9d1f4a6c5e7b2d8f1a3c6e9?protocol=7&client=cpp&version=1.0"; // Channel & auth
+WebSocketsClient webSocket;
 
 // --- PINOUT HARDWARE ---
 #define SS_PIN    15 // D8
@@ -50,6 +57,34 @@ String currentLine2 = "";
 
 unsigned long lastWifiRetry = 0;
 bool wifiConnected = false;
+
+void webSocketEvent(WStype_t type, uint8_t * payload, size_t length) {
+  switch(type) {
+    case WStype_DISCONNECTED:
+      Serial.println("[WebSocket] Disconnected");
+      break;
+      
+    case WStype_CONNECTED:
+      Serial.println("[WebSocket] Connected to Reverb!");
+      Serial.print("[WebSocket] Payload: ");
+      Serial.write(payload, length);
+      Serial.println();
+      digitalWrite(LED_GREEN, HIGH);
+      delay(200);
+      digitalWrite(LED_GREEN, LOW);
+      break;
+      
+    case WStype_TEXT:
+      Serial.print("[WebSocket] Message: ");
+      Serial.write(payload, length);
+      Serial.println();
+      break;
+      
+    case WStype_ERROR:
+      Serial.println("[WebSocket] Error!");
+      break;
+  }
+}
 
 void updateLcd(String line1, String line2) {
   if (line1 != currentLine1 || line2 != currentLine2) {
@@ -81,6 +116,11 @@ void setup() {
   lcd.backlight();
   updateLcd("Presensi IoT", "Booting...");
 
+  // Inisialisasi WebSocket
+  webSocket.begin(websocketServer, websocketPort, websocketPath);
+  webSocket.onEvent(webSocketEvent);
+  webSocket.setReconnectInterval(5000); // Reconnect setiap 5 detik jika terputus
+
   connectToWiFi();
 }
 
@@ -102,6 +142,9 @@ void loop() {
     wifiConnected = true;
     Serial.println("[WiFi] Tersambung kembali!");
   }
+
+  // Handle WebSocket connection
+  webSocket.loop();
 
   updateLcd("Silakan Tap", "Kartu RFID");
 

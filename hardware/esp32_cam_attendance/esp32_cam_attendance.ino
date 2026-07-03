@@ -15,6 +15,7 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WebSocketsClient.h>
 #include <SPI.h>
 #include <MFRC522.h>
 
@@ -23,6 +24,12 @@ const char* ssid = "15";
 const char* password = "Kartono@";
 const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
 const char* deviceToken = "TOKEN_DEVICE_ANDA_DI_SINI"; 
+
+// --- WEBSOCKET CONFIG ---
+const char* websocketServer = "10.114.157.155"; // IP server (tanpa http://)
+const int websocketPort = 8080; // Port Reverb WebSocket
+const char* websocketPath = "/app/a7f3c8e2b9d1f4a6c5e7b2d8f1a3c6e9?protocol=7"; // Pusher-compatible Reverb path
+WebSocketsClient webSocket; 
 
 // --- PINOUT KAMERA (AI-THINKER) ---
 #define PWDN_GPIO_NUM     32
@@ -54,6 +61,34 @@ const char* deviceToken = "TOKEN_DEVICE_ANDA_DI_SINI";
 MFRC522 mfrc522(SS_PIN, RST_PIN);
 unsigned long lastWifiRetry = 0;
 bool wifiConnected = false;
+
+void webSocketEvent(WStype_t type, uint8_t * payload, size_t length) {
+  switch(type) {
+    case WStype_DISCONNECTED:
+      Serial.println("[WebSocket] Disconnected");
+      break;
+      
+    case WStype_CONNECTED:
+      Serial.println("[WebSocket] Connected to Reverb!");
+      Serial.print("[WebSocket] Payload: ");
+      Serial.write(payload, length);
+      Serial.println();
+      digitalWrite(FLASH_LED, HIGH);
+      delay(200);
+      digitalWrite(FLASH_LED, LOW);
+      break;
+      
+    case WStype_TEXT:
+      Serial.print("[WebSocket] Message: ");
+      Serial.write(payload, length);
+      Serial.println();
+      break;
+      
+    case WStype_ERROR:
+      Serial.println("[WebSocket] Error!");
+      break;
+  }
+}
 
 void initCamera() {
   camera_config_t config;
@@ -107,6 +142,11 @@ void setup() {
   SPI.begin(SCK_PIN, MISO_PIN, MOSI_PIN, SS_PIN);
   mfrc522.PCD_Init();
   
+  // Inisialisasi WebSocket
+  webSocket.begin(websocketServer, websocketPort, websocketPath);
+  webSocket.onEvent(webSocketEvent);
+  webSocket.setReconnectInterval(5000); // Reconnect setiap 5 detik jika terputus
+  
   connectToWiFi();
 }
 
@@ -126,6 +166,9 @@ void loop() {
     wifiConnected = true;
     Serial.println("[WiFi] Tersambung kembali!");
   }
+
+  // Handle WebSocket connection
+  webSocket.loop();
 
   if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
     return;

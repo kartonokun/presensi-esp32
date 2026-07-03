@@ -8,6 +8,7 @@ use App\Events\DeviceConnected;
 use App\Events\DeviceDisconnected;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 
 class DeviceController extends Controller
 {
@@ -119,8 +120,13 @@ class DeviceController extends Controller
         // Update is_online directly - instant response
         $device->update(['is_online' => true, 'last_heartbeat_at' => now()]);
         
-        // Broadcast for real-time dashboard update (MySQL is fast, no timeout)
-        DeviceConnected::dispatch($device);
+        // Broadcast for real-time dashboard update (wrap in try-catch to prevent Reverb errors from crashing API)
+        try {
+            DeviceConnected::dispatch($device);
+        } catch (\Exception $e) {
+            Log::warning('Broadcasting DeviceConnected failed', ['error' => $e->getMessage()]);
+            // Continue anyway - device is already marked online in database
+        }
 
         return response()->json([
             'status' => 'success',
@@ -155,8 +161,13 @@ class DeviceController extends Controller
         // Update is_online directly - instant response
         $device->update(['is_online' => false]);
         
-        // Broadcast for real-time dashboard update
-        DeviceDisconnected::dispatch($device);
+        // Broadcast for real-time dashboard update (wrap in try-catch to prevent Reverb errors from crashing API)
+        try {
+            DeviceDisconnected::dispatch($device);
+        } catch (\Exception $e) {
+            Log::warning('Broadcasting DeviceDisconnected failed', ['error' => $e->getMessage()]);
+            // Continue anyway - device is already marked offline in database
+        }
 
         return response()->json([
             'status' => 'success',

@@ -1,69 +1,53 @@
 /**
  * Sistem Presensi IoT ESP32 RFID, LED, Buzzer & LCD I2C
- * Panduan Perakitan dan Dokumentasi lengkap ada di: docs/plans/
- * 
- * Pinout Konfigurasi (ESP32):
- * - MFRC522 RFID SDA  -> GPIO 5
- * - MFRC522 RFID SCK  -> GPIO 18
- * - MFRC522 RFID MOSI -> GPIO 23
- * - MFRC522 RFID MISO -> GPIO 19
- * - MFRC522 RFID RST  -> GPIO 17 (Dipindah dari GPIO 22)
- * - LED Hijau (Sukses)-> GPIO 2
- * - LED Merah (Gagal) -> GPIO 4
- * - Buzzer            -> GPIO 15
- * - LCD I2C SDA       -> GPIO 21
- * - LCD I2C SCL       -> GPIO 22
  */
 
-#include <SPI.h>
-#include <MFRC522.h>
-#include <WiFi.h>
 #include <HTTPClient.h>
-#include <Wire.h>
 #include <LiquidCrystal_I2C.h>
-// Jika menggunakan backpack Adafruit, hilangkan komentar baris berikut dan komentari LiquidCrystal_I2C:
-// #include <Adafruit_LiquidCrystal.h>
+#include <MFRC522.h>
+#include <SPI.h>
+#include <WebSocketsClient.h>
+#include <WiFi.h>
+#include <Wire.h>
 
 // --- KONFIGURASI WIFI & SERVER ---
-const char* ssid = "15";
-const char* password = "Kartono@";
+const char *ssid = "15";
+const char *password = "Kartono@";
+const char *serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
+const char *deviceToken = "fhpKlAB9uuUQeOreL4PPChk38oE7dh6q";
 
-// PENTING: Gunakan IP laptop Anda di jaringan lokal (bukan 0.0.0.0 dan bukan localhost).
-// Jalankan backend dengan: php artisan serve --host=0.0.0.0 --port=8000
-// Contoh: "http://192.168.2.122:8000/api/attendance/scan"
-const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
-const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama dengan token Device di DB
+// --- DEVICE STATUS URLS ---
+const char *deviceOnlineUrl =
+    "http://10.114.157.155:8000/api/devices/online-by-token";
+const char *deviceOfflineUrl =
+    "http://10.114.157.155:8000/api/devices/offline-by-token";
 
-// --- ALIAS PIN SILKSCREEN ESP32 DEVKIT V1 ---
-#define D2   2   // GPIO 2  (LED Hijau)
-#define D4   4   // GPIO 4  (LED Merah)
-#define D5   5   // GPIO 5  (MFRC522 SDA)
-#define D15  15  // GPIO 15 (Buzzer)
-#define TX2  17  // GPIO 17 (MFRC522 RST - Silkscreen TX2)
-#define D18  18  // GPIO 18 (MFRC522 SCK)
-#define D19  19  // GPIO 19 (MFRC522 MISO)
-#define D21  21  // GPIO 21 (LCD SDA)
-#define D22  22  // GPIO 22 (LCD SCL)
-#define D23  23  // GPIO 23 (MFRC522 MOSI)
+// --- WEBSOCKET CONFIG ---
+const char *websocketServer = "10.114.157.155";
+const int websocketPort = 8080;
+const char *websocketPath =
+    "/app/a7f3c8e2b9d1f4a6c5e7b2d8f1a3c6e9?protocol=7"; // Pusher-compatible
+                                                        // Reverb path
+WebSocketsClient webSocket;
 
-// --- PINOUT HARDWARE ---
-#define SS_PIN    D5
-#define RST_PIN   TX2
-#define LED_GREEN D2
-#define LED_RED   D4
-#define BUZZER    D15
+// --- TIMING CONSTANTS ---
+const unsigned long WIFI_RETRY_INTERVAL = 10000;  // 10 seconds
+const unsigned long WS_RECONNECT_INTERVAL = 5000; // 5 seconds
+const unsigned long FEEDBACK_DELAY = 1350;        // LED/Buzzer feedback timing
+const unsigned long RFID_DEBOUNCE = 2000;         // RFID scan debounce
+
+// --- HARDWARE PINS ---
+const int SS_PIN = 5;
+const int RST_PIN = 17;
+const int LED_GREEN = 2;
+const int LED_RED = 4;
+const int BUZZER = 15;
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
-
-// Set alamat I2C LCD: 0x27 untuk PCF8574 standar, 0x20 untuk Adafruit Backpack
 LiquidCrystal_I2C lcd(0x27, 16, 2);
-// Adafruit_LiquidCrystal lcd(0x20); // Gunakan ini untuk Adafruit
 
-// Status penyangga layar untuk menghindari flicker (anti-flicker)
 String currentLine1 = "";
 String currentLine2 = "";
-
-// Untuk mencegah pemblokiran loop saat WiFi terputus
 unsigned long lastWifiRetry = 0;
 bool wifiConnected = false;
 
@@ -79,6 +63,84 @@ void updateLcd(String line1, String line2) {
   }
 }
 
+void sendDeviceOnline() {
+  HTTPClient http;
+  http.begin(deviceOnlineUrl);
+  http.setTimeout(5000); // 5 second timeout
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Token", deviceToken);
+
+  Serial.println("[Device] Marking device online...");
+
+  int httpResponseCode = http.POST("{}");
+  if (httpResponseCode > 0) {
+    Serial.print("[Device] Marked online - Response: ");
+    Serial.println(http.getString());
+  } else {
+    Serial.print("[Device] Failed to mark online: ");
+    Serial.println(http.errorToString(httpResponseCode));
+  }
+  http.end();
+}
+
+void sendDeviceOffline() {
+  HTTPClient http;
+  http.begin(deviceOfflineUrl);
+  http.setTimeout(5000); // 5 second timeout
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Token", deviceToken);
+
+  Serial.println("[Device] Marking device offline...");
+
+  int httpResponseCode = http.POST("{}");
+  if (httpResponseCode > 0) {
+    Serial.print("[Device] Marked offline - Response: ");
+    Serial.println(http.getString());
+  } else {
+    Serial.print("[Device] Failed to mark offline: ");
+    Serial.println(http.errorToString(httpResponseCode));
+  }
+  http.end();
+}
+
+void webSocketEvent(WStype_t type, uint8_t *payload, size_t length) {
+  switch (type) {
+  case WStype_DISCONNECTED:
+    Serial.println("[WebSocket] Disconnected");
+
+    // MARK DEVICE AS OFFLINE
+    sendDeviceOffline();
+
+    updateLcd("WebSocket OFF", "Reconnecting...");
+    break;
+
+  case WStype_CONNECTED:
+    Serial.println("[WebSocket] Connected to Reverb!");
+    Serial.print("[WebSocket] Payload: ");
+    Serial.write(payload, length);
+    Serial.println();
+
+    // MARK DEVICE AS ONLINE
+    sendDeviceOnline();
+
+    updateLcd("WebSocket OK!", "Device Online");
+    digitalWrite(LED_GREEN, HIGH);
+    delay(500);
+    digitalWrite(LED_GREEN, LOW);
+    break;
+
+  case WStype_TEXT:
+    Serial.print("[WebSocket] Message: ");
+    Serial.write(payload, length);
+    Serial.println();
+    break;
+
+  case WStype_ERROR:
+    Serial.println("[WebSocket] Error!");
+    break;
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   SPI.begin();
@@ -88,32 +150,41 @@ void setup() {
   pinMode(LED_RED, OUTPUT);
   pinMode(BUZZER, OUTPUT);
 
-  // Matikan semua output di awal
   digitalWrite(LED_GREEN, LOW);
   digitalWrite(LED_RED, LOW);
   digitalWrite(BUZZER, LOW);
 
-  // Inisialisasi LCD
-  lcd.init(); // Gunakan lcd.begin(16, 2) untuk Adafruit_LiquidCrystal
+  lcd.init();
   lcd.backlight();
   updateLcd("Presensi IoT", "Booting...");
+
+  webSocket.begin(websocketServer, websocketPort, websocketPath);
+  webSocket.onEvent(webSocketEvent);
+  webSocket.setReconnectInterval(5000);
 
   connectToWiFi();
 }
 
 void loop() {
-  // Cek koneksi WiFi secara non-blocking — coba ulang setiap 10 detik
+  handleWiFiConnection();
+  webSocket.loop();
+  updateLcd("Silakan Tap", "Kartu RFID");
+  handleRFIDScan();
+}
+
+void handleWiFiConnection() {
   if (WiFi.status() != WL_CONNECTED) {
+    if (!wifiConnected)
+      return; // Already handling
     wifiConnected = false;
     digitalWrite(LED_RED, HIGH);
     updateLcd("WiFi Offline!", "Mencari WiFi...");
-    unsigned long now = millis();
-    if (now - lastWifiRetry > 10000) {
-      lastWifiRetry = now;
+
+    if (millis() - lastWifiRetry > WIFI_RETRY_INTERVAL) {
+      lastWifiRetry = millis();
       Serial.println("[WiFi] Koneksi terputus, mencoba ulang...");
       connectToWiFi();
     }
-    // Tetap return agar RFID scanner tetap responsif secara lokal (tidak hang)
     return;
   }
 
@@ -122,40 +193,35 @@ void loop() {
     Serial.println("[WiFi] Tersambung kembali!");
     digitalWrite(LED_RED, LOW);
   }
+}
 
-  updateLcd("Silakan Tap", "Kartu RFID");
-
-  // Cek apakah ada kartu RFID baru didekatkan
+void handleRFIDScan() {
   if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
     return;
   }
 
-  // Ambil UID Kartu RFID dan ubah menjadi String Hex
-  String rfidUid = "";
-  for (byte i = 0; i < mfrc522.uid.size; i++) {
-    rfidUid += String(mfrc522.uid.uidByte[i] < 0x10 ? "0" : "");
-    rfidUid += String(mfrc522.uid.uidByte[i], HEX);
-  }
-  rfidUid.toUpperCase();
-  
+  String rfidUid = getRFIDUid();
   Serial.println("====================================");
   Serial.print("Kartu RFID terdeteksi! UID: ");
   Serial.println(rfidUid);
-  
-  updateLcd("Membaca Kartu...", rfidUid);
 
-  // Kirim data absensi ke server Laravel
+  updateLcd("Membaca Kartu...", rfidUid);
   sendAttendance(rfidUid);
 
-  // Hentikan pembacaan kartu saat ini dan enkripsi kartu
   mfrc522.PICC_HaltA();
   mfrc522.PCD_StopCrypto1();
-
-  // Delay 2 detik untuk menghindari pemindaian ganda secara tidak sengaja
-  delay(2000);
+  delay(RFID_DEBOUNCE);
 }
 
-// --- FUNGSIONALITAS PENDUKUNG ---
+String getRFIDUid() {
+  String uid = "";
+  for (byte i = 0; i < mfrc522.uid.size; i++) {
+    uid += String(mfrc522.uid.uidByte[i] < 0x10 ? "0" : "");
+    uid += String(mfrc522.uid.uidByte[i], HEX);
+  }
+  uid.toUpperCase();
+  return uid;
+}
 
 void connectToWiFi() {
   Serial.print("[WiFi] Menghubungkan ke: ");
@@ -163,7 +229,6 @@ void connectToWiFi() {
   WiFi.disconnect(true);
   WiFi.begin(ssid, password);
 
-  // LED Merah berkedip cepat selama percobaan koneksi (maks 20 kali = ~10 detik)
   int maxAttempts = 20;
   int attempt = 0;
   while (WiFi.status() != WL_CONNECTED && attempt < maxAttempts) {
@@ -181,7 +246,6 @@ void connectToWiFi() {
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
     updateLcd("WiFi Tersambung!", WiFi.localIP().toString());
-    // Indikator sukses: LED Hijau berkedip 2 kali
     digitalWrite(LED_RED, LOW);
     for (int i = 0; i < 2; i++) {
       digitalWrite(LED_GREEN, HIGH);
@@ -190,8 +254,8 @@ void connectToWiFi() {
       delay(200);
     }
   } else {
-    // Gagal: LED Merah menyala terus, sistem lanjut (tidak hang)
-    Serial.println("\n[WiFi] Gagal terhubung. Akan dicoba ulang 10 detik lagi.");
+    Serial.println(
+        "\n[WiFi] Gagal terhubung. Akan dicoba ulang 10 detik lagi.");
     updateLcd("WiFi Gagal!", "Sistem Offline");
     digitalWrite(LED_RED, HIGH);
   }
@@ -200,74 +264,114 @@ void connectToWiFi() {
 void sendAttendance(String uid) {
   HTTPClient http;
   http.begin(serverUrl);
-  
-  // Tambahkan Header Autentikasi Perangkat dan Tipe Content
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
 
-  // Buat Payload JSON
   String payload = "{\"rfid_uid\":\"" + uid + "\"}";
-
   Serial.println("Mengirim data ke server...");
   updateLcd("Mengirim Data...", uid);
+
   int httpResponseCode = http.POST(payload);
-
   if (httpResponseCode > 0) {
-    String response = http.getString();
-    Serial.print("HTTP Response Code: ");
-    Serial.println(httpResponseCode);
-    Serial.print("Response: ");
-    Serial.println(response);
-
-    if (httpResponseCode == 200) {
-      // Absensi Sukses
-      // Parsing sederhana nama siswa dari JSON response
-      String studentName = "Siswa";
-      int nameIdx = response.indexOf("\"student\":\"");
-      if (nameIdx != -1) {
-        int start = nameIdx + 11;
-        int end = response.indexOf("\"", start);
-        if (end != -1) {
-          studentName = response.substring(start, end);
-        }
-      }
-      updateLcd(studentName, "ABSEN BERHASIL");
-      triggerSuccessFeedback();
-    } else {
-      // Absensi Ditolak/Error (401, 404, dll)
-      String errorMsg = "Absen Gagal";
-      int msgIdx = response.indexOf("\"message\":\"");
-      if (msgIdx != -1) {
-        int start = msgIdx + 11;
-        int end = response.indexOf("\"", start);
-        if (end != -1) {
-          errorMsg = response.substring(start, end);
-        }
-      }
-      updateLcd("ABSEN GAGAL!", errorMsg);
-      triggerErrorFeedback();
-    }
+    handleAttendanceResponse(http.getString(), httpResponseCode);
   } else {
-    // Gagal menghubungi server (Network Error)
     Serial.print("Error saat mengirim POST: ");
     Serial.println(http.errorToString(httpResponseCode).c_str());
     updateLcd("ERROR NET!", "Gagal Server");
     triggerErrorFeedback();
   }
-
   http.end();
+}
+
+void handleAttendanceResponse(String response, int code) {
+  Serial.print("HTTP Response Code: ");
+  Serial.println(code);
+  Serial.print("Response: ");
+  Serial.println(response);
+
+  if (code == 200) {
+    // Extract status from response (success, duplicate, warning)
+    String status = extractJsonValue(response, "\"status\":\"");
+    String message = extractJsonValue(response, "\"message\":\"");
+    String studentName = extractJsonValue(response, "\"student\":\"");
+
+    if (studentName.length() == 0)
+      studentName = "Siswa";
+
+    if (status == "success") {
+      // Normal successful attendance
+      String type = extractJsonValue(response, "\"type\":\"");
+      String displayMsg = (type == "in") ? "MASUK OK" : "PULANG OK";
+      updateLcd(studentName, displayMsg);
+      triggerSuccessFeedback();
+    } else if (status == "duplicate") {
+      // Already checked in/out today with same type
+      updateLcd(studentName, message.length() > 0 ? message : "SUDAH ABSEN");
+      triggerWarningFeedback(); // Different beep pattern
+    } else if (status == "warning") {
+      // Warning: belum masuk hari ini
+      updateLcd(studentName, message.length() > 0 ? message : "BELUM MASUK");
+      triggerWarningFeedback(); // Different beep pattern
+    } else {
+      // Fallback
+      updateLcd(studentName, "ABSEN BERHASIL");
+      triggerSuccessFeedback();
+    }
+  } else {
+    String errorMsg = extractJsonValue(response, "\"message\":\"");
+    String displayMsg = mapErrorMessage(errorMsg);
+    updateLcd("ABSEN GAGAL!", displayMsg);
+    triggerErrorFeedback();
+  }
+}
+
+String extractJsonValue(String json, String key) {
+  int idx = json.indexOf(key);
+  if (idx == -1)
+    return "";
+
+  int start = idx + key.length();
+  int end = json.indexOf("\"", start);
+  if (end == -1)
+    return "";
+
+  return json.substring(start, end);
+}
+
+String mapErrorMessage(String msg) {
+  // Device-related errors
+  if (msg.indexOf("Device not found") != -1)
+    return "Device Error";
+  if (msg.indexOf("Device token") != -1)
+    return "Token Error";
+
+  // Student-related errors
+  if (msg.indexOf("tidak terdaftar") != -1)
+    return "Tdk Terdaftar";
+
+  // Generic errors
+  if (msg.indexOf("token") != -1)
+    return "Token Invalid";
+  if (msg.indexOf("tidak aktif") != -1)
+    return "Device Off";
+
+  // Truncate if too long
+  if (msg.length() > 16)
+    return msg.substring(0, 16);
+
+  // Default fallback
+  return msg.length() > 0 ? msg : "Error Server";
 }
 
 void triggerSuccessFeedback() {
   Serial.println("Hasil: ABSENSI SUKSES!");
   digitalWrite(LED_GREEN, HIGH);
-  
-  // Buzzer berbunyi 1 kali panjang (150ms)
+
   digitalWrite(BUZZER, HIGH);
   delay(150);
   digitalWrite(BUZZER, LOW);
-  
-  delay(1350); // Sisa delay agar LED menyala total 1.5 detik
+
+  delay(1350);
   digitalWrite(LED_GREEN, LOW);
 }
 
@@ -275,7 +379,6 @@ void triggerErrorFeedback() {
   Serial.println("Hasil: ABSENSI GAGAL / ERROR!");
   digitalWrite(LED_RED, HIGH);
 
-  // Buzzer berbunyi 3 kali cepat
   for (int i = 0; i < 3; i++) {
     digitalWrite(BUZZER, HIGH);
     delay(80);
@@ -283,6 +386,28 @@ void triggerErrorFeedback() {
     delay(60);
   }
 
-  delay(1080); // Sisa delay agar LED menyala total 1.5 detik
+  delay(1080);
   digitalWrite(LED_RED, LOW);
+}
+
+void triggerWarningFeedback() {
+  // Pattern untuk duplicate/warning - 2 beep pendek dengan LED kuning
+  Serial.println("Hasil: SUDAH ABSEN / WARNING!");
+
+  // Turn on yellow light (bisa juga kombinasi GREEN + RED = YELLOW di beberapa
+  // hardware)
+  digitalWrite(LED_RED, HIGH);
+  digitalWrite(LED_GREEN, HIGH);
+
+  // 2 beep pendek
+  for (int i = 0; i < 2; i++) {
+    digitalWrite(BUZZER, HIGH);
+    delay(100);
+    digitalWrite(BUZZER, LOW);
+    delay(100);
+  }
+
+  delay(500);
+  digitalWrite(LED_RED, LOW);
+  digitalWrite(LED_GREEN, LOW);
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Cpu, Plus, Trash2, Signal, Eye, EyeOff } from 'lucide-react';
+import { Cpu, Plus, Trash2, Signal, Eye, EyeOff, Copy, Check } from 'lucide-react';
 import api from '../lib/api';
+import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import Skeleton from '../components/Skeleton';
@@ -15,6 +16,51 @@ export default function DevicesPage() {
   
   // Visibility toggling for tokens
   const [visibleTokens, setVisibleTokens] = useState({});
+  const [copiedTokenId, setCopiedTokenId] = useState(null);
+
+  // Copy token to clipboard
+  const copyTokenToClipboard = (token, deviceId) => {
+    navigator.clipboard.writeText(token).then(() => {
+      setCopiedTokenId(deviceId);
+      toast.success('Token copied to clipboard!');
+      setTimeout(() => setCopiedTokenId(null), 2000);
+    }).catch(() => {
+      toast.error('Failed to copy token');
+    });
+  };
+
+  // Toggle token visibility
+  const toggleTokenVisibility = (id) => {
+    setVisibleTokens(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  const [editingDevice, setEditingDevice] = useState(null);
+
+  const handleUpdateDevice = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put(`/devices/${editingDevice.id}`, editingDevice);
+      toast.success('Perangkat berhasil diperbarui');
+      setEditingDevice(null);
+      fetchDevices();
+    } catch (error) {
+      toast.error('Gagal memperbarui perangkat');
+    }
+  };
+
+  const handleGenerateNewToken = async (id) => {
+    try {
+      const response = await api.post(`/devices/${id}/generate-token`);
+      toast.success('Token API perangkat berhasil diperbarui');
+      fetchDevices();
+    } catch (error) {
+      toast.error('Gagal memperbarui token API perangkat');
+    }
+  };
+
 
   // Confirmation Modal state
   const [deleteModal, setDeleteModal] = useState({
@@ -37,6 +83,33 @@ export default function DevicesPage() {
       setLoading(false);
     }
   };
+
+  // Listen for device status changes via WebSocket
+  useEffect(() => {
+    const channel = echo.channel('devices');
+
+    channel
+      .listen('.device.connected', (event) => {
+        // Update device status to online
+        setDevices(prev => prev.map(device => 
+          device.id === event.device_id 
+            ? { ...device, is_online: true }
+            : device
+        ));
+      })
+      .listen('.device.disconnected', (event) => {
+        // Update device status to offline
+        setDevices(prev => prev.map(device => 
+          device.id === event.device_id 
+            ? { ...device, is_online: false }
+            : device
+        ));
+      });
+
+    return () => {
+      echo.leaveChannel('devices');
+    };
+  }, []);
 
   const handleAddDevice = async (e) => {
     e.preventDefault();
@@ -68,13 +141,6 @@ export default function DevicesPage() {
     } catch (error) {
       toast.error('Gagal menghapus perangkat');
     }
-  };
-
-  const toggleTokenVisibility = (id) => {
-    setVisibleTokens(prev => ({
-      ...prev,
-      [id]: !prev[id]
-    }));
   };
 
   if (loading) {
@@ -189,8 +255,8 @@ export default function DevicesPage() {
                 <div className="w-12 h-12 bg-white border-[2.5px] border-black shadow-[2px_2px_0_#000] rounded-xl flex items-center justify-center">
                   <Cpu size={24} className="text-[#4f46e5]" />
                 </div>
-                <div className={`px-3 py-1 text-xs font-black uppercase tracking-wider border-[2.5px] border-black shadow-[2px_2px_0_#000] rounded-md ${device.is_active ? 'bg-[#84cc16]' : 'bg-[#ef4444] text-white'}`}>
-                  {device.is_active ? 'Aktif' : 'Offline'}
+                <div className={`px-3 py-1 text-xs font-black uppercase tracking-wider border-[2.5px] border-black shadow-[2px_2px_0_#000] rounded-md ${device.is_online ? 'bg-[#84cc16]' : 'bg-[#ef4444] text-white'}`}>
+                  {device.is_online ? 'Online' : 'Offline'}
                 </div>
               </div>
               <div className="p-6 space-y-4">
@@ -213,16 +279,31 @@ export default function DevicesPage() {
                       {visibleTokens[device.id] ? device.device_token : '••••••••••••••••••••••••••••••••'}
                     </code>
                   </div>
-                  <button 
-                    onClick={() => toggleTokenVisibility(device.id)}
-                    className="flex-shrink-0 p-1.5 hover:bg-gray-200 rounded-md border-none cursor-pointer text-gray-500"
-                    title={visibleTokens[device.id] ? "Sembunyikan" : "Tampilkan"}
-                  >
-                    {visibleTokens[device.id] ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+                  <div className="flex gap-1 flex-shrink-0">
+                    <button 
+                      onClick={() => copyTokenToClipboard(device.device_token, device.id)}
+                      className="p-1.5 hover:bg-[#d946ef] hover:text-white rounded-md border-none cursor-pointer text-gray-500 transition-colors"
+                      title="Copy token"
+                    >
+                      {copiedTokenId === device.id ? <Check size={16} className="text-green-500" /> : <Copy size={16} />}
+                    </button>
+                    <button 
+                      onClick={() => toggleTokenVisibility(device.id)}
+                      className="p-1.5 hover:bg-gray-300 rounded-md border-none cursor-pointer text-gray-500 transition-colors"
+                      title={visibleTokens[device.id] ? "Sembunyikan" : "Tampilkan"}
+                    >
+                      {visibleTokens[device.id] ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex gap-2 pt-2">
+                  <button 
+                    onClick={() => setEditingDevice(device)}
+                    className="nb-btn nb-btn-white nb-btn-sm flex-1 justify-center hover:bg-[#4f46e5] hover:text-white"
+                  >
+                    Edit
+                  </button>
                   <button 
                     onClick={() => openDeleteModal(device.id, device.name)} 
                     className="nb-btn nb-btn-white nb-btn-sm flex-1 justify-center hover:bg-[#ef4444] hover:text-white"
@@ -233,6 +314,37 @@ export default function DevicesPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {editingDevice && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="nb-card bg-white w-full max-w-lg p-6">
+            <h3 className="text-xl font-black mb-4">Edit Perangkat</h3>
+            <form onSubmit={handleUpdateDevice} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1">Nama</label>
+                <input className="nb-input w-full" value={editingDevice.name} onChange={(e) => setEditingDevice({...editingDevice, name: e.target.value})} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold uppercase mb-1">Tipe Perangkat</label>
+                <select className="nb-input w-full" value={editingDevice.type} onChange={(e) => setEditingDevice({...editingDevice, type: e.target.value})}>
+                  <option value="esp32_cam">ESP32-CAM (Kamera)</option>
+                  <option value="esp32">ESP32 Biasa (Tanpa Kamera)</option>
+                  <option value="esp8266">NodeMCU ESP8266 (Tanpa Kamera)</option>
+                </select>
+              </div>
+              <div className="flex justify-between items-center bg-[#f4f4f5] border-[2px] border-black rounded-lg p-3 gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">API Token (Klik untuk rubah)</p>
+                  <button type="button" onClick={() => handleGenerateNewToken(editingDevice.id)} className="nb-btn nb-btn-white nb-btn-sm">Rubah API Token</button>
+              </div>
+              <div className="flex gap-2 pt-4">
+                <button type="submit" className="nb-btn nb-btn-primary flex-1">Simpan</button>
+                <button type="button" onClick={() => setEditingDevice(null)} className="nb-btn nb-btn-white flex-1">Batal</button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

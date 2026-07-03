@@ -96,12 +96,12 @@ export default function LiveFeed({ initialFeed = [] }) {
         });
       });
 
-    // Polling fallback every 5 s — only runs while WebSocket is not connected
+    // Polling fallback every 10s (increased from 5s to reduce server load) — only runs while WebSocket is not connected
     pollIntervalRef.current = setInterval(() => {
       if (!connectedRef.current) {
         fetchLatestAttendance();
       }
-    }, 5000);
+    }, 10000);
 
     return () => {
       echo.leaveChannel('attendance');
