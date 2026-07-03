@@ -1,5 +1,5 @@
 /**
- * Sistem Presensi IoT ESP32 RFID, LED, & Buzzer
+ * Sistem Presensi IoT ESP32 RFID, LED, Buzzer & LCD I2C
  * Panduan Perakitan dan Dokumentasi lengkap ada di: docs/plans/
  * 
  * Pinout Konfigurasi (ESP32):
@@ -7,16 +7,22 @@
  * - MFRC522 RFID SCK  -> GPIO 18
  * - MFRC522 RFID MOSI -> GPIO 23
  * - MFRC522 RFID MISO -> GPIO 19
- * - MFRC522 RFID RST  -> GPIO 22
+ * - MFRC522 RFID RST  -> GPIO 17 (Dipindah dari GPIO 22)
  * - LED Hijau (Sukses)-> GPIO 2
  * - LED Merah (Gagal) -> GPIO 4
  * - Buzzer            -> GPIO 15
+ * - LCD I2C SDA       -> GPIO 21
+ * - LCD I2C SCL       -> GPIO 22
  */
 
 #include <SPI.h>
 #include <MFRC522.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+// Jika menggunakan backpack Adafruit, hilangkan komentar baris berikut dan komentari LiquidCrystal_I2C:
+// #include <Adafruit_LiquidCrystal.h>
 
 // --- KONFIGURASI WIFI & SERVER ---
 const char* ssid = "15";
@@ -24,23 +30,42 @@ const char* password = "Kartono@";
 
 // PENTING: Gunakan IP laptop Anda di jaringan lokal (bukan 0.0.0.0 dan bukan localhost).
 // Jalankan backend dengan: php artisan serve --host=0.0.0.0 --port=8000
-// Lalu ganti IP di bawah dengan IP laptop Anda (cek dengan: ipconfig | findstr IPv4)
 // Contoh: "http://192.168.2.122:8000/api/attendance/scan"
 const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
 const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama dengan token Device di DB
 
 // --- PINOUT HARDWARE ---
 #define SS_PIN    5
-#define RST_PIN   22
+#define RST_PIN   17 // Dipindah dari 22 agar tidak bentrok dengan SCL I2C (GPIO 22)
 #define LED_GREEN 2
 #define LED_RED   4
 #define BUZZER    15
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
 
+// Set alamat I2C LCD: 0x27 untuk PCF8574 standar, 0x20 untuk Adafruit Backpack
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+// Adafruit_LiquidCrystal lcd(0x20); // Gunakan ini untuk Adafruit
+
+// Status penyangga layar untuk menghindari flicker (anti-flicker)
+String currentLine1 = "";
+String currentLine2 = "";
+
 // Untuk mencegah pemblokiran loop saat WiFi terputus
 unsigned long lastWifiRetry = 0;
 bool wifiConnected = false;
+
+void updateLcd(String line1, String line2) {
+  if (line1 != currentLine1 || line2 != currentLine2) {
+    currentLine1 = line1;
+    currentLine2 = line2;
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print(line1.substring(0, 16));
+    lcd.setCursor(0, 1);
+    lcd.print(line2.substring(0, 16));
+  }
+}
 
 void setup() {
   Serial.begin(115200);
@@ -56,6 +81,11 @@ void setup() {
   digitalWrite(LED_RED, LOW);
   digitalWrite(BUZZER, LOW);
 
+  // Inisialisasi LCD
+  lcd.init(); // Gunakan lcd.begin(16, 2) untuk Adafruit_LiquidCrystal
+  lcd.backlight();
+  updateLcd("Presensi IoT", "Booting...");
+
   connectToWiFi();
 }
 
@@ -64,6 +94,7 @@ void loop() {
   if (WiFi.status() != WL_CONNECTED) {
     wifiConnected = false;
     digitalWrite(LED_RED, HIGH);
+    updateLcd("WiFi Offline!", "Mencari WiFi...");
     unsigned long now = millis();
     if (now - lastWifiRetry > 10000) {
       lastWifiRetry = now;
@@ -79,6 +110,8 @@ void loop() {
     Serial.println("[WiFi] Tersambung kembali!");
     digitalWrite(LED_RED, LOW);
   }
+
+  updateLcd("Silakan Tap", "Kartu RFID");
 
   // Cek apakah ada kartu RFID baru didekatkan
   if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
@@ -96,6 +129,8 @@ void loop() {
   Serial.println("====================================");
   Serial.print("Kartu RFID terdeteksi! UID: ");
   Serial.println(rfidUid);
+  
+  updateLcd("Membaca Kartu...", rfidUid);
 
   // Kirim data absensi ke server Laravel
   sendAttendance(rfidUid);
@@ -120,6 +155,7 @@ void connectToWiFi() {
   int maxAttempts = 20;
   int attempt = 0;
   while (WiFi.status() != WL_CONNECTED && attempt < maxAttempts) {
+    updateLcd("Hubungkan WiFi...", String(attempt) + "/20");
     digitalWrite(LED_RED, HIGH);
     delay(250);
     digitalWrite(LED_RED, LOW);
@@ -132,6 +168,7 @@ void connectToWiFi() {
     Serial.println("\n[WiFi] Tersambung!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
+    updateLcd("WiFi Tersambung!", WiFi.localIP().toString());
     // Indikator sukses: LED Hijau berkedip 2 kali
     digitalWrite(LED_RED, LOW);
     for (int i = 0; i < 2; i++) {
@@ -143,6 +180,7 @@ void connectToWiFi() {
   } else {
     // Gagal: LED Merah menyala terus, sistem lanjut (tidak hang)
     Serial.println("\n[WiFi] Gagal terhubung. Akan dicoba ulang 10 detik lagi.");
+    updateLcd("WiFi Gagal!", "Sistem Offline");
     digitalWrite(LED_RED, HIGH);
   }
 }
@@ -159,6 +197,7 @@ void sendAttendance(String uid) {
   String payload = "{\"rfid_uid\":\"" + uid + "\"}";
 
   Serial.println("Mengirim data ke server...");
+  updateLcd("Mengirim Data...", uid);
   int httpResponseCode = http.POST(payload);
 
   if (httpResponseCode > 0) {
@@ -170,15 +209,37 @@ void sendAttendance(String uid) {
 
     if (httpResponseCode == 200) {
       // Absensi Sukses
+      // Parsing sederhana nama siswa dari JSON response
+      String studentName = "Siswa";
+      int nameIdx = response.indexOf("\"student\":\"");
+      if (nameIdx != -1) {
+        int start = nameIdx + 11;
+        int end = response.indexOf("\"", start);
+        if (end != -1) {
+          studentName = response.substring(start, end);
+        }
+      }
+      updateLcd(studentName, "ABSEN BERHASIL");
       triggerSuccessFeedback();
     } else {
       // Absensi Ditolak/Error (401, 404, dll)
+      String errorMsg = "Absen Gagal";
+      int msgIdx = response.indexOf("\"message\":\"");
+      if (msgIdx != -1) {
+        int start = msgIdx + 11;
+        int end = response.indexOf("\"", start);
+        if (end != -1) {
+          errorMsg = response.substring(start, end);
+        }
+      }
+      updateLcd("ABSEN GAGAL!", errorMsg);
       triggerErrorFeedback();
     }
   } else {
     // Gagal menghubungi server (Network Error)
     Serial.print("Error saat mengirim POST: ");
     Serial.println(http.errorToString(httpResponseCode).c_str());
+    updateLcd("ERROR NET!", "Gagal Server");
     triggerErrorFeedback();
   }
 
