@@ -37,7 +37,7 @@ Gunakan *firmware*: `hardware/esp32_attendance/esp32_attendance.ino`
 | **SCK (RFID)** | **GPIO 18** | **D18** | Serial Clock (SPI) |
 | **MOSI (RFID)** | **GPIO 23** | **D23** | Master Out Slave In (SPI) |
 | **MISO (RFID)** | **GPIO 19** | **D19** | Master In Slave Out (SPI) |
-| **RST (Reset - RFID)** | **GPIO 17** | **D17 (TX2)** | Pin reset modul RFID (dipindah dari GPIO 22) |
+| **RST (Reset - RFID)** | **GPIO 17** | **TX2** | Pin reset modul RFID (dipindah dari GPIO 22) |
 | **IRQ (RFID)** | *Kosongkan* | - | Tidak digunakan |
 | **LED Hijau (Positif)** | **GPIO 2** | **D2** | Indikator Sukses (via Resistor) |
 | **LED Merah (Positif)** | **GPIO 4** | **D4** | Indikator Gagal (via Resistor) |

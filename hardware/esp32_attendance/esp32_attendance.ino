@@ -34,25 +34,24 @@ const char* password = "Kartono@";
 const char* serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
 const char* deviceToken = "sLXUM9bOUyegSJllOU0Vaeg2AuAFt6rl"; // Harus sama dengan token Device di DB
 
-// --- ALIAS PIN D-FORMAT (Untuk mempermudah penyesuaian pin) ---
-// Sesuaikan angka di sebelah kanan dengan GPIO ESP32 yang Anda pakai
-#define D1  5   // Default: MFRC522 SDA (GPIO 5)
-#define D2  4   // Default: LED Merah (GPIO 4)
-#define D3  17  // Default: MFRC522 RST (GPIO 17)
-#define D4  2   // Default: LED Hijau (GPIO 2)
-#define D5  18  // Default: MFRC522 SCK (GPIO 18)
-#define D6  19  // Default: MFRC522 MISO (GPIO 19)
-#define D7  23  // Default: MFRC522 MOSI (GPIO 23)
-#define D8  15  // Default: Buzzer (GPIO 15)
-#define D9  21  // Default: LCD SDA (GPIO 21)
-#define D10 22  // Default: LCD SCL (GPIO 22)
+// --- ALIAS PIN SILKSCREEN ESP32 DEVKIT V1 ---
+#define D2   2   // GPIO 2  (LED Hijau)
+#define D4   4   // GPIO 4  (LED Merah)
+#define D5   5   // GPIO 5  (MFRC522 SDA)
+#define D15  15  // GPIO 15 (Buzzer)
+#define TX2  17  // GPIO 17 (MFRC522 RST - Silkscreen TX2)
+#define D18  18  // GPIO 18 (MFRC522 SCK)
+#define D19  19  // GPIO 19 (MFRC522 MISO)
+#define D21  21  // GPIO 21 (LCD SDA)
+#define D22  22  // GPIO 22 (LCD SCL)
+#define D23  23  // GPIO 23 (MFRC522 MOSI)
 
 // --- PINOUT HARDWARE ---
-#define SS_PIN    D1
-#define RST_PIN   D3
-#define LED_GREEN D4
-#define LED_RED   D2
-#define BUZZER    D8
+#define SS_PIN    D5
+#define RST_PIN   TX2
+#define LED_GREEN D2
+#define LED_RED   D4
+#define BUZZER    D15
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
 
