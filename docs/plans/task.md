@@ -10,3 +10,6 @@
 | task-8 | Backend Wrapper Gemini API | completed | GeminiService created, API key integration, caching logic, and test done |
 | task-9 | AI Panel Dashboard React | completed | Custom AiRecommendationCard and AiAnalyticsPage integrated and verified |
 | task-10 | Firmware Arduino ESP32 | completed | Written C++ firmware for MFRC522 + LEDs + Buzzer + HTTP client |
+| task-11 | Device Management API & UI | completed | CRUD devices, heartbeat auto-offline, DevicesPage frontend rewritten |
+| task-12 | Face Recognition Feature (Face++) | completed | FaceRecognitionService, migration reference_photo, enroll endpoint, AttendanceController integration, SettingsPage group face, StudentsPage enroll modal, ESP32-CAM firmware rewritten. Test suite: 11/11 PASS |
+| task-13 | Multi-Provider Face Recognition (Luxand.cloud) | completed | Added Luxand.cloud provider to FaceRecognitionService, SettingController, SettingsPage provider filtering, and FaceRecognitionTest |

@@ -8,19 +8,26 @@ use Illuminate\Support\Facades\Log;
 class GeminiService
 {
     private const GEMINI_MODELS = [
-        'gemini-2.0-flash',
-        'gemini-1.5-flash',
-        'gemini-1.5-pro',
-        'gemini-pro'
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-3-flash',
+        'gemini-3.1-flash-lite',
+        'gemini-3.5-flash',
     ];
 
     private const OPENROUTER_MODELS = [
-        'meta-llama/llama-2-7b-chat',
-        'mistralai/mistral-7b-instruct',
+        'google/gemini-2.0-flash-exp:free',
+        'meta-llama/llama-3.2-3b-instruct:free',
+        'mistralai/mistral-7b-instruct:free',
     ];
 
     public function generateRecommendation(array $data): string
     {
+        // Cek apakah AI diaktifkan di setting
+        if (\App\Models\Setting::get('ai_enabled') === '0') {
+            return "⚠️ Analisis AI sedang dinonaktifkan.";
+        }
+
         $prompt = $this->buildPrompt($data);
 
         $geminiResult = $this->tryGemini($prompt);
@@ -41,7 +48,15 @@ class GeminiService
     private function tryGemini(string $prompt): ?string
     {
         // Prioritize DB settings, fallback to config/env
+        $rawSetting = \App\Models\Setting::where('key', 'gemini_api_key')->first();
         $apiKey = \App\Models\Setting::get('gemini_api_key') ?? config('services.gemini.api_key');
+        
+        Log::info("GeminiService Debug", [
+            'key_exists' => !!$rawSetting,
+            'is_secret' => $rawSetting->is_secret ?? 'N/A',
+            'apiKey_decrypted' => !empty($apiKey) ? 'YES' : 'NO'
+        ]);
+
         if (!$apiKey) {
             Log::warning('Gemini API key tidak dikonfigurasi');
             return null;
@@ -63,13 +78,11 @@ class GeminiService
 
                 $statusCode = $response->status();
                 Log::warning("Gemini {$model} gagal (HTTP {$statusCode})");
+                return null; // Force null to trigger fallback
 
-                if (in_array($statusCode, [400, 429, 503])) {
-                    continue;
-                }
             } catch (\Exception $e) {
                 Log::warning("Gemini {$model} exception: " . $e->getMessage());
-                continue;
+                return null; // Force null to trigger fallback
             }
         }
 

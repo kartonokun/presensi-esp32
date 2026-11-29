@@ -12,19 +12,24 @@ export default function AttendancePage() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [dateFilter, setDateFilter] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [dateFilter, setDateFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [pagination, setPagination] = useState({ current_page: 1, last_page: 1 });
   const [photoModal, setPhotoModal] = useState({ isOpen: false, url: '', title: '' });
 
-  const fetchData = () => {
+  const fetchData = (page = 1) => {
     setLoading(true);
-    api.get('/attendance', { params: { search, date: dateFilter, type: typeFilter } })
-      .then(res => setRecords(res.data.data ?? []))
-      .catch(() => setRecords([]))
+    api.get('/attendance', { params: { search, date: dateFilter, type: typeFilter, page } })
+      .then(res => {
+        setRecords(res.data.data ?? []);
+        setPagination({ current_page: res.data.current_page, last_page: res.data.last_page });
+      })
+      .catch(() => { setRecords([]); setPagination({ current_page: 1, last_page: 1 }); })
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchData(); }, [dateFilter, typeFilter]);
+  useEffect(() => { fetchData(1); }, [dateFilter, typeFilter]);
+
 
   const handleSearch = (e) => { e.preventDefault(); fetchData(); };
 
@@ -110,7 +115,7 @@ export default function AttendancePage() {
                 </tr>
               ) : records.map((r, i) => (
                 <tr key={r.id}>
-                  <td className="font-mono font-bold text-gray-400 text-xs text-center">{i + 1}</td>
+                  <td className="font-mono font-bold text-gray-400 text-xs text-center">{(pagination.current_page - 1) * 10 + i + 1}</td>
                   <td>
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-md bg-[#6d28d9] border-[2px] border-black flex items-center justify-center text-[10px] font-black text-white shadow-[2px_2px_0_#000] flex-shrink-0">
@@ -147,6 +152,21 @@ export default function AttendancePage() {
               ))}
             </tbody>
           </table>
+        </div>
+        
+        {/* Pagination Controls */}
+        <div className="p-4 border-t-[2.5px] border-black flex justify-between items-center bg-white">
+          <button 
+            disabled={pagination.current_page === 1}
+            onClick={() => fetchData(pagination.current_page - 1)}
+            className="nb-btn nb-btn-white nb-btn-sm"
+          >Sebelumnya</button>
+          <span className="font-black text-sm">Halaman {pagination.current_page} dari {pagination.last_page}</span>
+          <button 
+            disabled={pagination.current_page === pagination.last_page}
+            onClick={() => fetchData(pagination.current_page + 1)}
+            className="nb-btn nb-btn-white nb-btn-sm"
+          >Selanjutnya</button>
         </div>
       </div>
 

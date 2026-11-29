@@ -16,6 +16,19 @@ class AiController extends Controller
 
     public function getRecommendation(Request $request)
     {
+        if (\App\Models\Setting::get('ai_enabled', '0') !== '1') {
+            return response()->json([
+                'status'         => 'disabled',
+                'recommendation' => 'Analisis AI sedang dinonaktifkan. Aktifkan di menu Pengaturan > Umum.',
+                'insights'       => [
+                    'low_attendance'  => 0,
+                    'frequently_late' => 0,
+                    'needs_attention' => 0,
+                ],
+                'cached' => false,
+            ]);
+        }
+
         // Try to get cached recommendation created in the last 15 minutes
         $latest = AiRecommendation::orderBy('generated_at', 'desc')->first();
         
@@ -28,13 +41,15 @@ class AiController extends Controller
             ]);
         }
 
-        // Cache for 1 hour to prevent heavy recalculations
-        return response()->json(cache()->remember('ai_recommendation_data', 3600, function () {
+        // Run AI analysis with 60s cache to prevent rapid refresh bombardment
+        return response()->json(cache()->remember('ai_recommendation_data', 60, function () use ($request) {
             $totalStudents = Student::count();
-            $today = Carbon::today();
+            $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
+            $today = Carbon::today($timezone);
             
             $presentToday = Attendance::whereDate('scanned_at', $today)->where('status', 'present')->count();
             $lateToday = Attendance::whereDate('scanned_at', $today)->where('status', 'late')->count();
+            $totalToday = Attendance::whereDate('scanned_at', $today)->count();
             
             // Limit processing to last 100 students if too many to prevent hang
             $students = Student::limit(100)->get();
@@ -69,6 +84,7 @@ class AiController extends Controller
                 'total_students' => $totalStudents,
                 'present_today' => $presentToday,
                 'late_today' => $lateToday,
+                'total_today' => $totalToday,
                 'attendance_rate' => $avgRate,
                 'students_at_risk' => $studentsAtRisk
             ];
@@ -91,6 +107,7 @@ class AiController extends Controller
             ]);
 
             return [
+                'status'         => 'success',
                 'recommendation' => $recommendation,
                 'insights' => [
                     'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),

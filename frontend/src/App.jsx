@@ -20,7 +20,7 @@ function Topbar({ title }) {
   const [showConfirm, setShowConfirm] = React.useState(false);
 
   return (
-    <div className="h-[60px] bg-white border-b-[2.5px] border-black flex items-center justify-between px-7 sticky top-0 z-50">
+    <header className="h-[60px] bg-white border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex items-center justify-between px-6">
       <h1 className="text-base font-extrabold text-[#0d0d0d] tracking-tight">{title}</h1>
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2 px-3 py-1.5 bg-[#84cc16] border-[2px] border-black rounded-md shadow-[2px_2px_0_#000] text-xs font-bold text-[#0d0d0d]">
@@ -46,7 +46,7 @@ function Topbar({ title }) {
         cancelText="Batal"
         type="warning"
       />
-    </div>
+    </header>
   );
 }
 
@@ -54,9 +54,11 @@ function Layout({ title, children }) {
   return (
     <div className="flex min-h-screen bg-[#f2ede4]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
       <Sidebar />
-      <div className="flex-1 ml-64 flex flex-col min-h-screen">
-        <Topbar title={title} />
-        <div className="flex-1 p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
+      <div className="flex-1 ml-[272px] flex flex-col min-h-screen">
+        <div className="w-full max-w-[1400px] mx-auto px-6 lg:px-8 pt-4 sticky top-0 z-40">
+          <Topbar title={title} />
+        </div>
+        <div className="flex-1 px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto">
           {children}
         </div>
       </div>

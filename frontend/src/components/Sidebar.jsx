@@ -38,9 +38,9 @@ function NavItem({ to, icon: Icon, label }) {
 export default function Sidebar() {
   const { user } = useAuth();
   return (
-    <aside className="w-64 min-h-screen bg-[#facc15] border-r-[2.5px] border-black flex flex-col fixed top-0 left-0 z-[100]">
+    <aside className="w-64 bg-[#facc15] border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex flex-col fixed top-4 left-4 bottom-4 z-30 overflow-hidden">
       {/* Logo */}
-      <div className="px-5 py-5 border-b-[2.5px] border-black">
+      <div className="px-5 py-4 border-b-[2.5px] border-black">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-md bg-[#6d28d9] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center flex-shrink-0">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
@@ -55,7 +55,7 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 flex flex-col gap-1">
+      <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
         <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1">
           Menu Utama
         </span>

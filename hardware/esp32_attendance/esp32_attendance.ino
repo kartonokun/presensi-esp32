@@ -13,17 +13,17 @@
 // --- KONFIGURASI WIFI & SERVER ---
 const char *ssid = "15";
 const char *password = "Kartono@";
-const char *serverUrl = "http://10.114.157.155:8000/api/attendance/scan";
+const char *serverUrl = "http://10.242.221.155:8000/api/attendance/scan";
 const char *deviceToken = "fhpKlAB9uuUQeOreL4PPChk38oE7dh6q";
 
 // --- DEVICE STATUS URLS ---
 const char *deviceOnlineUrl =
-    "http://10.114.157.155:8000/api/devices/online-by-token";
+    "http://10.242.221.155:8000/api/devices/online-by-token";
 const char *deviceOfflineUrl =
-    "http://10.114.157.155:8000/api/devices/offline-by-token";
+    "http://10.242.221.155:8000/api/devices/offline-by-token";
 
 // --- WEBSOCKET CONFIG ---
-const char *websocketServer = "10.114.157.155";
+const char *websocketServer = "10.242.221.155";
 const int websocketPort = 8080;
 const char *websocketPath =
     "/app/a7f3c8e2b9d1f4a6c5e7b2d8f1a3c6e9?protocol=7"; // Pusher-compatible
@@ -152,6 +152,11 @@ void setup() {
 }
 
 void loop() {
+  handleWiFiConnection();
+  if (WiFi.status() != WL_CONNECTED) {
+    return;
+  }
+
   // Handle HTTP Heartbeat (set to 60 seconds)
   static unsigned long lastHeartbeat = 0;
   if (millis() - lastHeartbeat > 60000) {
@@ -159,7 +164,6 @@ void loop() {
     sendDeviceOnline();
   }
 
-  handleWiFiConnection();
   webSocket.loop();
   updateLcd("Silakan Tap", "Kartu RFID");
   handleRFIDScan();
@@ -167,11 +171,11 @@ void loop() {
 
 void handleWiFiConnection() {
   if (WiFi.status() != WL_CONNECTED) {
-    if (!wifiConnected)
-      return; // Already handling
-    wifiConnected = false;
-    digitalWrite(LED_RED, HIGH);
-    updateLcd("WiFi Offline!", "Mencari WiFi...");
+    if (wifiConnected) {
+      wifiConnected = false;
+      digitalWrite(LED_RED, HIGH);
+      updateLcd("WiFi Offline!", "Mencari WiFi...");
+    }
 
     if (millis() - lastWifiRetry > WIFI_RETRY_INTERVAL) {
       lastWifiRetry = millis();
@@ -235,6 +239,7 @@ void connectToWiFi() {
   }
 
   if (WiFi.status() == WL_CONNECTED) {
+    wifiConnected = true;
     Serial.println("\n[WiFi] Tersambung!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
@@ -246,7 +251,10 @@ void connectToWiFi() {
       digitalWrite(LED_GREEN, LOW);
       delay(200);
     }
+    // Langsung kirim heartbeat online setelah WiFi terhubung
+    sendDeviceOnline();
   } else {
+    wifiConnected = false;
     Serial.println(
         "\n[WiFi] Gagal terhubung. Akan dicoba ulang 10 detik lagi.");
     updateLcd("WiFi Gagal!", "Sistem Offline");
@@ -306,9 +314,11 @@ void handleAttendanceResponse(String response, int code) {
       updateLcd(studentName, message.length() > 0 ? message : "BELUM MASUK");
       triggerWarningFeedback(); // Different beep pattern
     } else {
-      // Fallback
-      updateLcd(studentName, "ABSEN BERHASIL");
-      triggerSuccessFeedback();
+      // Fallback: respons HTTP 200 tanpa status valid dianggap gagal/error
+      String errMsg =
+          message.length() > 0 ? mapErrorMessage(message) : "Resp Tdk Valid";
+      updateLcd("ABSEN GAGAL!", errMsg);
+      triggerErrorFeedback();
     }
   } else {
     String errorMsg = extractJsonValue(response, "\"message\":\"");
@@ -333,7 +343,8 @@ String extractJsonValue(String json, String key) {
 
 String mapErrorMessage(String msg) {
   // Device-related errors
-  if (msg.indexOf("Device not found") != -1)
+  if (msg.indexOf("Device not found") != -1 ||
+      msg.indexOf("Device tidak ditemukan") != -1)
     return "Device Error";
   if (msg.indexOf("Device token") != -1)
     return "Token Error";

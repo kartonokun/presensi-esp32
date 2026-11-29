@@ -261,4 +261,50 @@ class DashboardController extends Controller
 
         return response()->json($days);
     }
+
+    // ── Face Enroll ───────────────────────────────────────────────────────────
+
+    /**
+     * POST /api/students/{student}/enroll-face
+     * Upload foto referensi wajah siswa untuk face recognition.
+     */
+    public function enrollFace(Request $request, \App\Models\Student $student)
+    {
+        $request->validate([
+            'photo' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+        ]);
+
+        $dir     = "faces/{$student->id}";
+        $oldPath = $student->reference_photo_path;
+
+        // Hapus foto lama jika ada
+        if ($oldPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($oldPath)) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+        }
+
+        // Simpan foto baru sebagai reference.jpg
+        $path = $request->file('photo')->storeAs($dir, 'reference.jpg', 'public');
+
+        $student->update(['reference_photo_path' => $path]);
+
+        return response()->json([
+            'message'               => 'Foto referensi wajah berhasil disimpan',
+            'student'               => $student->name,
+            'reference_photo_url'   => asset('storage/' . $path),
+        ]);
+    }
+
+    /**
+     * DELETE /api/students/{student}/enroll-face
+     * Hapus foto referensi wajah siswa.
+     */
+    public function deleteEnrolledFace(\App\Models\Student $student)
+    {
+        if ($student->reference_photo_path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($student->reference_photo_path);
+            $student->update(['reference_photo_path' => null]);
+        }
+
+        return response()->json(['message' => 'Foto referensi wajah dihapus']);
+    }
 }

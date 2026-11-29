@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine, ScanFace, CheckCircle2 } from 'lucide-react';
 import api from '../lib/api';
 import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
@@ -46,6 +46,16 @@ export default function StudentsPage() {
     isOpen: false,
     studentId: null,
     studentName: ''
+  });
+
+  // Enroll Face Modal state
+  const [enrollModal, setEnrollModal] = useState({
+    isOpen: false,
+    student: null,
+    file: null,
+    preview: null,
+    enrolling: false,
+    deleting: false,
   });
 
   const fetchStudents = () => {
@@ -189,6 +199,52 @@ export default function StudentsPage() {
     }
   };
 
+  // Face Enroll actions
+  const openEnrollModal = (student) => {
+    setEnrollModal({ isOpen: true, student, file: null, preview: null, enrolling: false, deleting: false });
+  };
+
+  const handleEnrollFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setEnrollModal(prev => ({ ...prev, file, preview: URL.createObjectURL(file) }));
+  };
+
+  const handleEnrollSubmit = async (e) => {
+    e.preventDefault();
+    if (!enrollModal.file) return;
+    setEnrollModal(prev => ({ ...prev, enrolling: true }));
+    const fd = new FormData();
+    fd.append('photo', enrollModal.file);
+    try {
+      await api.post(`/students/${enrollModal.student.id}/enroll-face`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      addToast({ type: 'success', title: 'Berhasil', message: `Foto wajah ${enrollModal.student.name} berhasil disimpan` });
+      setEnrollModal(prev => ({ ...prev, isOpen: false }));
+      fetchStudents();
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal menyimpan foto wajah';
+      addToast({ type: 'error', title: 'Gagal', message: msg });
+    } finally {
+      setEnrollModal(prev => ({ ...prev, enrolling: false }));
+    }
+  };
+
+  const handleDeleteEnrolledFace = async () => {
+    setEnrollModal(prev => ({ ...prev, deleting: true }));
+    try {
+      await api.delete(`/students/${enrollModal.student.id}/enroll-face`);
+      addToast({ type: 'success', title: 'Berhasil', message: 'Foto referensi wajah dihapus' });
+      setEnrollModal(prev => ({ ...prev, isOpen: false }));
+      fetchStudents();
+    } catch {
+      addToast({ type: 'error', title: 'Gagal', message: 'Gagal menghapus foto referensi' });
+    } finally {
+      setEnrollModal(prev => ({ ...prev, deleting: false }));
+    }
+  };
+
   // CSV Import actions
   const downloadTemplate = () => {
     const baseURL = api.defaults.baseURL || 'http://localhost:8000/api';
@@ -294,6 +350,7 @@ export default function StudentsPage() {
                 <th>Kelas</th>
                 <th>RFID UID</th>
                 <th>No. WA Orang Tua</th>
+                <th className="w-20 text-center">Wajah</th>
                 <th className="w-28 text-center">Aksi</th>
               </tr>
             </thead>
@@ -339,6 +396,13 @@ export default function StudentsPage() {
                   </td>
                   <td>
                     <div className="flex gap-2 justify-center">
+                      <button
+                        onClick={() => openEnrollModal(s)}
+                        className={`nb-btn nb-btn-icon-sm ${s.reference_photo_path ? 'bg-green-100 border-green-500 text-green-700' : 'nb-btn-white'}`}
+                        title={s.reference_photo_path ? 'Wajah terdaftar — klik untuk ubah' : 'Enroll wajah'}
+                      >
+                        {s.reference_photo_path ? <CheckCircle2 size={13} /> : <ScanFace size={13} />}
+                      </button>
                       <button onClick={() => openEditModal(s)} className="nb-btn nb-btn-white nb-btn-icon-sm" title="Edit"><Edit2 size={13} /></button>
                       <button className="nb-btn nb-btn-rose nb-btn-icon-sm" title="Hapus" onClick={() => openDeleteModal(s.id, s.name)}><Trash2 size={13} /></button>
                     </div>
@@ -573,6 +637,94 @@ export default function StudentsPage() {
         cancelText="Batal"
         type="danger"
       />
+
+      {/* Face Enroll Modal */}
+      {enrollModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0" onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} />
+          <div className="bg-[#f2ede4] w-full max-w-md border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white">
+              <div>
+                <h3 className="text-xl font-black text-[#0d0d0d] flex items-center gap-2">
+                  <ScanFace size={22} className="text-violet-600" />
+                  Enroll Wajah Siswa
+                </h3>
+                <p className="text-xs font-bold text-gray-500 mt-0.5">{enrollModal.student?.name}</p>
+              </div>
+              <button onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} className="nb-btn nb-btn-white nb-btn-icon-sm"><X size={16} /></button>
+            </div>
+
+            <form onSubmit={handleEnrollSubmit} className="p-6 space-y-5">
+              {/* Current photo if exists */}
+              {enrollModal.student?.reference_photo_path && !enrollModal.preview && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-green-700">Foto Referensi Tersimpan</p>
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={`${(import.meta.env.VITE_API_URL || 'http://localhost:8000').replace('/api', '')}/storage/${enrollModal.student.reference_photo_path}`}
+                      alt="Referensi wajah"
+                      className="w-20 h-20 object-cover border-[3px] border-black rounded-lg shadow-[3px_3px_0_#000]"
+                    />
+                    <div className="flex-1">
+                      <p className="text-xs font-bold text-gray-600 mb-2">Upload foto baru untuk mengganti, atau</p>
+                      <button
+                        type="button"
+                        onClick={handleDeleteEnrolledFace}
+                        disabled={enrollModal.deleting}
+                        className="nb-btn nb-btn-rose text-xs px-3 py-1.5 flex items-center gap-1.5"
+                      >
+                        {enrollModal.deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                        Hapus Foto
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Preview new photo */}
+              {enrollModal.preview && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider">Preview Foto Baru</p>
+                  <img
+                    src={enrollModal.preview}
+                    alt="Preview"
+                    className="w-32 h-32 object-cover border-[3px] border-black rounded-lg shadow-[3px_3px_0_#000] mx-auto"
+                  />
+                </div>
+              )}
+
+              {/* File input */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider">
+                  {enrollModal.student?.reference_photo_path ? 'Upload Foto Baru (Opsional)' : 'Upload Foto Wajah *'}
+                </label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/jpg"
+                  onChange={handleEnrollFileChange}
+                  className="nb-input w-full text-sm py-2 cursor-pointer file:nb-btn file:nb-btn-white file:text-xs file:mr-3 file:py-1 file:px-3"
+                />
+                <p className="text-[11px] text-gray-500 font-bold">Format: JPG/PNG, maks 5MB. Gunakan foto wajah tampak depan yang jelas.</p>
+              </div>
+
+              <div className="pt-4 border-t-2 border-black flex gap-3 justify-end">
+                <button type="button" onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} className="nb-btn nb-btn-white">
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={enrollModal.enrolling || !enrollModal.file}
+                  className="nb-btn nb-btn-primary flex items-center gap-2 disabled:opacity-50"
+                >
+                  {enrollModal.enrolling ? <Loader2 size={16} className="animate-spin" /> : <ScanFace size={16} />}
+                  Simpan Wajah
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

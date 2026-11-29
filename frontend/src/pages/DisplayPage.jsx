@@ -30,6 +30,26 @@ export default function DisplayPage() {
     return () => clearInterval(interval);
   }, [selectedDeviceId]);
 
+  const fetchDevices = async () => {
+    try {
+      const response = await api.get('/public/devices');
+      setDevices(response.data);
+    } catch (error) {
+      console.error('Failed to fetch devices', error);
+    }
+  };
+
+  const fetchLatest = async (deviceId) => {
+    try {
+      const response = await api.get('/public/attendances/latest', {
+        params: { device_id: deviceId }
+      });
+      setAttendances(response.data);
+    } catch (error) {
+      console.error('Failed to fetch latest attendances', error);
+    }
+  };
+
   const handleNewScan = (scan) => {
     // Show large view for 15 seconds, then clear
     setLatestScan(scan);
@@ -117,8 +137,12 @@ export default function DisplayPage() {
               {/* Info Area */}
               <div className="flex-1 space-y-6">
                 <div>
-                  <h2 className="text-6xl font-black leading-none mb-2 break-words">{latestScan.student || latestScan.student?.name}</h2>
-                  <p className="text-3xl font-bold text-gray-500 uppercase tracking-widest">{latestScan.class || latestScan.student?.class_name}</p>
+                  <h2 className="text-6xl font-black leading-none mb-2 break-words">
+                    {typeof latestScan.student === 'object' ? latestScan.student?.name : latestScan.student}
+                  </h2>
+                  <p className="text-3xl font-bold text-gray-500 uppercase tracking-widest">
+                    {typeof latestScan.student === 'object' ? latestScan.student?.class_name : (latestScan.class || '-')}
+                  </p>
                 </div>
 
                 <div className="flex gap-4">

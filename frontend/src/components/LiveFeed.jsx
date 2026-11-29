@@ -71,45 +71,17 @@ export default function LiveFeed({ initialFeed = [] }) {
     // Load today's data immediately on mount
     fetchLatestAttendance();
 
-    // Attempt WebSocket connection via Reverb
-    const channel = echo.channel('attendance');
-
-    channel
-      .subscribed(() => {
-        // WebSocket successfully connected — stop polling
-        connectedRef.current = true;
-        setConnected(true);
-        if (pollIntervalRef.current) {
-          clearInterval(pollIntervalRef.current);
-          pollIntervalRef.current = null;
-        }
-      })
-      .listen('.attendance.scanned', (event) => {
-        setFeed(prev => {
-          if (prev.some(item => item.id === event.id)) return prev;
-          return [event, ...prev.slice(0, 49)];
-        });
-        addToast({
-          type: 'success',
-          title: event.type === 'in' ? '✅ Absen Masuk' : '🔵 Absen Pulang',
-          message: `${event.student} · ${event.class}`,
-        });
-      });
-
-    // Polling fallback every 10s (increased from 5s to reduce server load) — only runs while WebSocket is not connected
+    // Polling fallback every 10s for real-time updates without WebSocket
     pollIntervalRef.current = setInterval(() => {
-      if (!connectedRef.current) {
-        fetchLatestAttendance();
-      }
+      fetchLatestAttendance();
     }, 10000);
 
     return () => {
-      echo.leaveChannel('attendance');
       if (pollIntervalRef.current) {
         clearInterval(pollIntervalRef.current);
       }
     };
-  }, []); // ← intentionally empty: run once on mount only
+  }, []); // Run once on mount
 
   return (
     <div className="nb-card p-5 flex flex-col h-full min-h-[460px]">

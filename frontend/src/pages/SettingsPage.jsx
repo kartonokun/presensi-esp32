@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import Skeleton from '../components/Skeleton';
@@ -14,7 +14,8 @@ export default function SettingsPage() {
     time_in: '',
     time_out: '',
     late_tolerance: '',
-    timezone: 'Asia/Jakarta'
+    timezone: 'Asia/Jakarta',
+    ai_enabled: '0'
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -235,6 +236,21 @@ export default function SettingsPage() {
               </div>
               
               <div className="space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    className="nb-checkbox w-6 h-6 border-2 border-black rounded"
+                    checked={settings.ai_enabled === '1'}
+                    onChange={(e) => setSettings({...settings, ai_enabled: e.target.checked ? '1' : '0'})}
+                  />
+                  <span className="text-sm font-black uppercase tracking-wider">Aktifkan Analisis AI</span>
+                </label>
+                <p className="text-[11px] font-bold text-gray-500 pl-9">Gunakan AI untuk rekomendasi kehadiran</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="space-y-3">
                 <label className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-2">
                   Zona Waktu Server
                 </label>
@@ -287,11 +303,12 @@ export default function SettingsPage() {
             {Object.entries(groupedKeys).map(([group, keys]) => (
               <div key={group} className="space-y-4">
                 <h4 className="text-sm font-black uppercase tracking-wider text-[#0d0d0d] border-b-2 border-black pb-2">
-                  {group === 'whatsapp' ? 'WhatsApp Integrasi' :
-                   group === 'telegram' ? 'Telegram Bot' :
-                   group === 'ai' ? 'Gemini AI' :
-                   group === 'email' ? 'Email Layanan' : 
-                   group === 'security' ? 'Keamanan (CAPTCHA)' : group}
+                  {group === 'whatsapp' ? '📱 WhatsApp Integrasi' :
+                   group === 'telegram' ? '✈️ Telegram Bot' :
+                   group === 'ai' ? '🤖 Gemini AI' :
+                   group === 'email' ? '📧 Email Layanan' : 
+                   group === 'security' ? '🛡️ Keamanan (CAPTCHA)' : 
+                   group === 'face' ? '👤 Face Recognition (Pengenalan Wajah)' : group}
                 </h4>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {keys.map((item) => {
@@ -311,6 +328,12 @@ export default function SettingsPage() {
                     if (item.group === 'security' && item.key !== 'captcha_provider') {
                       const provider = keyInputValues['captcha_provider'] || 'none';
                       if (provider === 'none') return null;
+                    }
+                    if (item.group === 'face' && item.key !== 'face_recognition_enabled') {
+                      const enabled = keyInputValues['face_recognition_enabled'] || '0';
+                      if (enabled === '0') return null;
+                      const provider = keyInputValues['face_recognition_provider'] || 'facepp';
+                      if (item.provider && item.provider !== provider) return null;
                     }
                     
                     return (

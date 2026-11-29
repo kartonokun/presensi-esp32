@@ -18,6 +18,7 @@ class SettingController extends Controller
             'time_out'       => Setting::get('time_out', '15:00'),
             'late_tolerance' => Setting::get('late_tolerance', '15'),
             'timezone'       => Setting::get('timezone', 'Asia/Jakarta'),
+            'ai_enabled'     => Setting::get('ai_enabled', '0'),
         ]);
     }
 
@@ -29,11 +30,15 @@ class SettingController extends Controller
             'time_out'       => 'nullable|string',
             'late_tolerance' => 'nullable|numeric|min:0|max:120',
             'timezone'       => 'nullable|string',
+            'ai_enabled'     => 'nullable|in:0,1',
         ]);
 
         foreach ($validated as $key => $value) {
             Setting::set($key, $value, false);
         }
+
+        \Illuminate\Support\Facades\Cache::forget('app.settings');
+        \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
 
         return response()->json(['message' => 'Pengaturan berhasil diperbarui']);
     }
@@ -75,6 +80,13 @@ class SettingController extends Controller
         ['key' => 'mail_password',         'label' => 'SMTP Password',         'group' => 'email', 'desc' => 'Password atau App Password email'],
         ['key' => 'mail_from_address',     'label' => 'From Address',          'group' => 'email', 'secret' => false, 'desc' => 'Alamat email yang ditampilkan sebagai pengirim'],
         ['key' => 'mail_from_name',        'label' => 'From Name',             'group' => 'email', 'secret' => false, 'desc' => 'Nama instansi/sekolah (cth: Admin Presensi)'],
+        // Face Recognition
+        ['key' => 'face_recognition_enabled',   'label' => 'Aktifkan Face Recognition', 'group' => 'face', 'secret' => false, 'type' => 'select', 'options' => ['0' => 'Nonaktifkan', '1' => 'Aktifkan'], 'desc' => 'Verifikasi wajah siswa saat absen menggunakan foto dari ESP32-CAM'],
+        ['key' => 'face_recognition_provider',  'label' => 'Provider',                  'group' => 'face', 'secret' => false, 'type' => 'select', 'options' => ['facepp' => 'Face++ (Megvii) — Gratis 10.000 req/bulan', 'luxand' => 'Luxand.cloud — Gratis 500 req/bulan (1 Token)'], 'desc' => 'Layanan AI pengenalan wajah yang digunakan'],
+        ['key' => 'face_recognition_api_key',   'label' => 'Face++ API Key',            'group' => 'face', 'provider' => 'facepp', 'desc' => 'Daftar gratis di console.faceplusplus.com → dapatkan API Key'],
+        ['key' => 'face_recognition_api_secret','label' => 'Face++ API Secret',         'group' => 'face', 'provider' => 'facepp', 'desc' => 'API Secret dari console.faceplusplus.com (rahasia, jangan dibagikan)'],
+        ['key' => 'luxand_api_token',           'label' => 'Luxand API Token',          'group' => 'face', 'provider' => 'luxand', 'desc' => 'Daftar gratis di dashboard.luxand.cloud → salin API Token'],
+        ['key' => 'face_recognition_threshold', 'label' => 'Threshold Confidence (%)', 'group' => 'face', 'secret' => false, 'desc' => 'Minimal kepercayaan kecocokan wajah (0-100). Default: 80. Semakin tinggi semakin ketat.'],
     ];
 
     /**

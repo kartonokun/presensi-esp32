@@ -8,6 +8,7 @@ use App\Http\Middleware\VerifyDeviceToken;
 
 use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\AttendanceLogController;
 
 // Auth routes (public)
 Route::post('/login', [AuthController::class, 'login']);
@@ -22,6 +23,7 @@ Route::middleware('auth:sanctum')->group(function () {
 // IoT Device routes
 Route::middleware([VerifyDeviceToken::class])->group(function () {
     Route::post('/attendance/scan', [AttendanceController::class, 'scan']);
+    Route::get('/attendance', [AttendanceLogController::class, 'index']);
 });
 
 Route::get('/rfid/latest', [AttendanceController::class, 'getLatestRfid']);
@@ -45,6 +47,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/students/{id}', [DashboardController::class, 'deleteStudent']);
     Route::get('/students/template/download', [DashboardController::class, 'downloadTemplate']);
     Route::post('/students/import', [DashboardController::class, 'importCsv']);
+    // Face enroll
+    Route::post('/students/{student}/enroll-face', [DashboardController::class, 'enrollFace']);
+    Route::delete('/students/{student}/enroll-face', [DashboardController::class, 'deleteEnrolledFace']);
     
     // Users Management
     Route::apiResource('users', \App\Http\Controllers\Api\UserController::class)->except(['show']);
@@ -52,18 +57,21 @@ Route::middleware('auth:sanctum')->group(function () {
 
 Route::get('/ai/recommendation', [AiController::class, 'getRecommendation']);
 
-// Devices CRUD
+// Devices CRUD (protected)
 use App\Http\Controllers\Api\DeviceController;
-Route::get('/devices', [DeviceController::class, 'index']);
-Route::post('/devices', [DeviceController::class, 'store']);
-Route::put('/devices/{device}', [DeviceController::class, 'update']);
-Route::post('/devices/{device}/generate-token', [DeviceController::class, 'generateToken']);
-Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
-Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/devices', [DeviceController::class, 'index']);
+    Route::post('/devices', [DeviceController::class, 'store']);
+    Route::put('/devices/{device}', [DeviceController::class, 'update']);
+    Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
+    Route::post('/devices/{device}/generate-token', [DeviceController::class, 'generateToken']);
+    Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
+    Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
+    Route::get('/devices/{id}/status', [DeviceController::class, 'getStatus']);
+});
+// Public device heartbeat endpoints (authenticated by X-Device-Token header)
 Route::post('/devices/online-by-token', [DeviceController::class, 'onlineByToken']);
 Route::post('/devices/offline-by-token', [DeviceController::class, 'offlineByToken']);
-Route::get('/devices/{id}/status', [DeviceController::class, 'getStatus']);
-Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
 
 // Settings
 use App\Http\Controllers\Api\SettingController;

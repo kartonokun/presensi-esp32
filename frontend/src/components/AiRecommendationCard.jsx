@@ -4,6 +4,7 @@ import api from '../lib/api';
 
 export default function AiRecommendationCard() {
   const [recommendation, setRecommendation] = useState(null);
+  const [aiDisabled, setAiDisabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
@@ -11,9 +12,11 @@ export default function AiRecommendationCard() {
     setLoading(true);
     try {
       const res = await api.get('/ai/recommendation');
+      setAiDisabled(res.data.status === 'disabled');
       setRecommendation(res.data.recommendation);
       setLastUpdated(new Date());
     } catch (err) {
+      setAiDisabled(false);
       setRecommendation('Gagal memuat rekomendasi AI. Pastikan GEMINI_API_KEY sudah dikonfigurasi di file .env.');
     } finally {
       setLoading(false);
@@ -32,7 +35,11 @@ export default function AiRecommendationCard() {
           <div>
             <div className="text-lg font-extrabold text-white">Rekomendasi AI</div>
             <div className="text-xs font-bold text-violet-200">
-              {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Membuat analisis...'}
+              {aiDisabled
+                ? 'Analisis AI dinonaktifkan (aktifkan di Pengaturan)'
+                : lastUpdated
+                  ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}`
+                  : 'Membuat analisis...'}
             </div>
           </div>
         </div>

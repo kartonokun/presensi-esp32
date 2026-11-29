@@ -21,6 +21,7 @@ function InsightCard({ icon: Icon, bgClass, label, value, subtext }) {
 export default function AiAnalyticsPage() {
   const [recommendation, setRecommendation] = useState('');
   const [insights, setInsights] = useState({});
+  const [aiDisabled, setAiDisabled] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
@@ -28,10 +29,12 @@ export default function AiAnalyticsPage() {
     setLoading(true);
     try {
       const res = await api.get('/ai/recommendation?detailed=true');
+      setAiDisabled(res.data.status === 'disabled');
       setRecommendation(res.data.recommendation);
       setInsights(res.data.insights ?? {});
       setLastUpdated(new Date());
     } catch {
+      setAiDisabled(false);
       setRecommendation('Gagal memuat analisis. Silakan periksa atau isi kembali Kunci API Gemini Anda di menu Pengaturan > Kunci API.');
     } finally {
       setLoading(false);
@@ -58,7 +61,9 @@ export default function AiAnalyticsPage() {
             <div>
               <h2 className="text-2xl font-black tracking-tight">Analitik AI</h2>
               <p className="text-xs font-bold text-violet-200 mt-1">
-                Powered by Gemini AI · {lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Belum diperbarui'}
+                {aiDisabled
+                  ? 'Analisis AI sedang dinonaktifkan · Aktifkan di menu Pengaturan > Umum'
+                  : `Powered by Gemini AI · ${lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Belum diperbarui'}`}
               </p>
             </div>
           </div>

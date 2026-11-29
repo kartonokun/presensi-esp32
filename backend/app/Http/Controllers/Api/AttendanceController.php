@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\Attendance;
 use App\Events\AttendanceScanned;
 use App\Jobs\SendAttendanceNotification;
+use App\Services\FaceRecognitionService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -46,6 +47,7 @@ class AttendanceController extends Controller
         // Determine type (in/out) and status (present/late)
         $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
         $now = Carbon::now($timezone);
+        $today = Carbon::today($timezone);
         $timeIn = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_in', '07:00'), $timezone);
         $timeOut = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_out', '15:00'), $timezone);
         $lateTolerance = (int) \App\Models\Setting::get('late_tolerance', 15);
@@ -63,7 +65,7 @@ class AttendanceController extends Controller
         }
 
         // **ANTI-DUPLIKASI: Cek apakah sudah absen hari ini dengan tipe yang sama**
-        $today = $now->toDateString();
+        // Check for existing attendance today
         $existingAttendance = Attendance::where('student_id', $student->id)
             ->where('type', $type)
             ->whereDate('scanned_at', $today)
@@ -117,12 +119,41 @@ class AttendanceController extends Controller
 
         $device->update(['last_seen_at' => now()]);
 
+        // ── Face Recognition ───────────────────────────────────────────────────
+        if ($photoPath) {
+            $faceService = app(FaceRecognitionService::class);
+            if ($faceService->shouldVerify($student->reference_photo_path)) {
+                $faceResult = $faceService->compare($photoPath, $student->reference_photo_path);
+
+                if (!$faceResult['match']) {
+                    // Hapus foto yang sudah di-upload agar tidak memakan storage
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($photoPath);
+
+                    return response()->json([
+                        'status'     => 'face_mismatch',
+                        'message'    => 'Wajah tidak cocok dengan data siswa',
+                        'student'    => $student->name,
+                        'confidence' => $faceResult['confidence'],
+                    ], 422);
+                }
+
+                if ($faceResult['error']) {
+                    // Fallback: catat warning tapi tetap proses absensi
+                    \Illuminate\Support\Facades\Log::warning('[FaceRecognition] Fallback aktif', [
+                        'student' => $student->name,
+                        'reason'  => $faceResult['error'],
+                    ]);
+                }
+            }
+        }
+        // ──────────────────────────────────────────────────────────────────────
+
         $attendance = Attendance::create([
             'student_id' => $student->id,
             'device_id' => $device->id,
             'type' => $type,
             'status' => $status,
-            'scanned_at' => $now,
+            'scanned_at' => $now, // $now sudah menggunakan $timezone dari perubahan sebelumnya
             'photo_path' => $photoPath,
         ]);
 
@@ -173,9 +204,15 @@ class AttendanceController extends Controller
     {
         $deviceId = $request->query('device_id');
         $cacheKey = $deviceId ? "last_scanned_rfid_{$deviceId}" : "last_scanned_rfid";
+        $rfidUid = \Illuminate\Support\Facades\Cache::get($cacheKey);
+
+        // Filter: Hanya return jika kartu belum terdaftar sebagai siswa
+        if ($rfidUid && \App\Models\Student::where('rfid_uid', $rfidUid)->exists()) {
+            return response()->json(['rfid_uid' => null]);
+        }
         
         return response()->json([
-            'rfid_uid' => \Illuminate\Support\Facades\Cache::get($cacheKey)
+            'rfid_uid' => $rfidUid
         ]);
     }
 }

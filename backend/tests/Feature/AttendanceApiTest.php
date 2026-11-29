@@ -27,7 +27,7 @@ class AttendanceApiTest extends TestCase
 
     public function test_attendance_fails_if_card_not_registered()
     {
-        $device = Device::create(['name' => 'Gate 1', 'device_token' => 'valid-token', 'location' => 'Lobby']);
+        $device = Device::create(['name' => 'Gate 1', 'type' => 'esp32', 'device_token' => 'valid-token', 'location' => 'Lobby']);
         
         $response = $this->postJson('/api/attendance/scan', ['rfid_uid' => 'unknown-card'], [
             'X-Device-Token' => 'valid-token'
@@ -38,7 +38,12 @@ class AttendanceApiTest extends TestCase
 
     public function test_attendance_success()
     {
-        $device = Device::create(['name' => 'Gate 1', 'device_token' => 'valid-token', 'location' => 'Lobby']);
+        // Set time_in to future so current time is treated as "in" type regardless of when test runs
+        \App\Models\Setting::set('time_in', '06:00');
+        \App\Models\Setting::set('time_out', '23:59');
+        \App\Models\Setting::set('late_tolerance', '30');
+
+        $device = Device::create(['name' => 'Gate 1', 'type' => 'esp32', 'device_token' => 'valid-token', 'location' => 'Lobby']);
         $student = Student::create([
             'name' => 'Budi Santoso',
             'nisn' => '1234567890',
@@ -56,7 +61,7 @@ class AttendanceApiTest extends TestCase
                  
         $this->assertDatabaseHas('attendances', [
             'student_id' => $student->id,
-            'device_id' => $device->id
+            'device_id'  => $device->id
         ]);
     }
 }

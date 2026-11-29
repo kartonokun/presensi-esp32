@@ -19,6 +19,10 @@ class VerifyDeviceToken
             return response()->json(['status' => 'failed', 'message' => 'Device tidak ditemukan'], 401);
         }
 
+        if (!$device->is_active) {
+            return response()->json(['status' => 'failed', 'message' => 'Device tidak aktif'], 403);
+        }
+
         // Attach the resolved Device model so controllers can read it without a second query
         $request->attributes->set('device', $device);
 
