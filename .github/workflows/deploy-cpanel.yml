@@ -108,7 +108,16 @@ jobs:
       # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip saja via FTPS (jauh lebih cepat dari ribuan file)
       - name: Upload deploy.zip via FTPS (Fallback without SSH)
         if: env.CPANEL_SSH_HOST == '' && env.CPANEL_FTP_SERVER != ''
+        env:
+          FTP_SERVER: ${{ secrets.CPANEL_FTP_SERVER }}
+          FTP_USER: ${{ secrets.CPANEL_FTP_USERNAME }}
+          FTP_PASS: ${{ secrets.CPANEL_FTP_PASSWORD }}
+          SERVER_DIR: ${{ secrets.CPANEL_SERVER_DIR }}
         run: |
-          curl --ssl-reqd -k -T deploy.zip \
-            "ftp://${{ secrets.CPANEL_FTP_SERVER }}${{ secrets.CPANEL_SERVER_DIR }}/deploy.zip" \
-            --user "${{ secrets.CPANEL_FTP_USERNAME }}:${{ secrets.CPANEL_FTP_PASSWORD }}"
+          CLEAN_SERVER="${FTP_SERVER#ftp://}"
+          CLEAN_SERVER="${CLEAN_SERVER#ftps://}"
+          CLEAN_SERVER="${CLEAN_SERVER%/}"
+          CLEAN_DIR="${SERVER_DIR%/}"
+          curl --ssl-reqd -k --ftp-pasv -T deploy.zip \
+            "ftp://${CLEAN_SERVER}${CLEAN_DIR}/deploy.zip" \
+            --user "${FTP_USER}:${FTP_PASS}"
