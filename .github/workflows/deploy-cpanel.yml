@@ -1,4 +1,4 @@
-name: Fast ZIP Deploy to cPanel (presensi.smkn3pandeglang.kartono.my.id)
+name: Fast ZIP Deploy to cPanel (presensi-smkn3pdg.kartono.my.id)
 
 on:
   push:
@@ -132,7 +132,7 @@ jobs:
           DEPLOY_URL: ${{ secrets.CPANEL_DEPLOY_URL }}
           DEPLOY_TOKEN: ${{ secrets.CPANEL_DEPLOY_TOKEN }}
         run: |
-          BASE_URL="${DEPLOY_URL:-https://presensi.smkn3pandeglang.kartono.my.id}"
+          BASE_URL="${DEPLOY_URL:-https://presensi-smkn3pdg.kartono.my.id}"
           BASE_URL="${BASE_URL%/}"
           curl -fsS -X POST "${BASE_URL}/deploy-hook.php" \
             -H "X-Deploy-Token: ${DEPLOY_TOKEN}"
