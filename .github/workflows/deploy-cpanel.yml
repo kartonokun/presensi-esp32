@@ -12,6 +12,7 @@ jobs:
     env:
       CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
       CPANEL_FTP_SERVER: ${{ secrets.CPANEL_FTP_SERVER }}
+      CPANEL_DEPLOY_TOKEN: ${{ secrets.CPANEL_DEPLOY_TOKEN }}
 
     steps:
       - name: Checkout repository
@@ -105,7 +106,7 @@ jobs:
             php artisan config:cache
             php artisan route:cache
 
-      # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip saja via FTPS (jauh lebih cepat dari ribuan file)
+      # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip + deploy-hook.php via FTPS, lalu auto-extract via HTTP
       - name: Upload deploy.zip via FTPS (Fallback without SSH)
         if: env.CPANEL_SSH_HOST == '' && env.CPANEL_FTP_SERVER != ''
         env:
@@ -121,3 +122,17 @@ jobs:
           curl --ssl-reqd -k --ftp-pasv -T deploy.zip \
             "ftp://${CLEAN_SERVER}${CLEAN_DIR}/deploy.zip" \
             --user "${FTP_USER}:${FTP_PASS}"
+          curl --ssl-reqd -k --ftp-pasv --ftp-create-dirs -T backend/public/deploy-hook.php \
+            "ftp://${CLEAN_SERVER}${CLEAN_DIR}/public/deploy-hook.php" \
+            --user "${FTP_USER}:${FTP_PASS}"
+
+      - name: Auto-Extract deploy.zip & Run Artisan via HTTP Hook (FTPS mode)
+        if: env.CPANEL_SSH_HOST == '' && env.CPANEL_FTP_SERVER != '' && env.CPANEL_DEPLOY_TOKEN != ''
+        env:
+          DEPLOY_URL: ${{ secrets.CPANEL_DEPLOY_URL }}
+          DEPLOY_TOKEN: ${{ secrets.CPANEL_DEPLOY_TOKEN }}
+        run: |
+          BASE_URL="${DEPLOY_URL:-https://presensi.smkn3pandeglang.kartono.my.id}"
+          BASE_URL="${BASE_URL%/}"
+          curl -fsS -X POST "${BASE_URL}/deploy-hook.php" \
+            -H "X-Deploy-Token: ${DEPLOY_TOKEN}"
