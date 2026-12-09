@@ -1,0 +1,23 @@
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    RewriteEngine On
+
+    # Biarkan validasi AutoSSL cPanel (.well-known) tetap berjalan
+    RewriteCond %{REQUEST_URI} ^/\.well-known/ [NC]
+    RewriteRule ^ - [L]
+
+    # Teruskan semua request ke subfolder public/ (berguna jika Document Root cPanel tidak bisa diubah)
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Amankan file sensitif Laravel dari akses langsung
+<FilesMatch "^(\.env.*|artisan|composer\.(json|lock)|phpunit\.xml)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
