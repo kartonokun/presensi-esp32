@@ -9,6 +9,9 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    env:
+      CPANEL_SSH_HOST: ${{ secrets.CPANEL_SSH_HOST }}
+      CPANEL_FTP_SERVER: ${{ secrets.CPANEL_FTP_SERVER }}
 
     steps:
       - name: Checkout repository
@@ -72,7 +75,7 @@ jobs:
 
       # Opsi 1 (Tercepat & Otomatis Penuh): Deploy & Extract via SSH jika CPANEL_SSH_HOST diisi
       - name: Upload deploy.zip to cPanel via SCP (SSH)
-        if: ${{ secrets.CPANEL_SSH_HOST != '' }}
+        if: env.CPANEL_SSH_HOST != ''
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -84,7 +87,7 @@ jobs:
           target: ${{ secrets.CPANEL_SERVER_DIR }}
 
       - name: Extract deploy.zip & Run Artisan on cPanel via SSH
-        if: ${{ secrets.CPANEL_SSH_HOST != '' }}
+        if: env.CPANEL_SSH_HOST != ''
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.CPANEL_SSH_HOST }}
@@ -104,7 +107,7 @@ jobs:
 
       # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip saja via FTPS (jauh lebih cepat dari ribuan file)
       - name: Upload deploy.zip via FTPS (Fallback without SSH)
-        if: ${{ secrets.CPANEL_SSH_HOST == '' && secrets.CPANEL_FTP_SERVER != '' }}
+        if: env.CPANEL_SSH_HOST == '' && env.CPANEL_FTP_SERVER != ''
         run: |
           curl --ssl-reqd -k -T deploy.zip \
             "ftp://${{ secrets.CPANEL_FTP_SERVER }}${{ secrets.CPANEL_SERVER_DIR }}/deploy.zip" \
