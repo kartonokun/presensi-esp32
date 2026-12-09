@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Shield, Eye, EyeOff, Loader2, AlertTriangle, Key } from 'lucide-react';
+import { Shield, Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../lib/api';
 import ReCAPTCHA from 'react-google-recaptcha';
@@ -91,23 +91,26 @@ export default function LoginPage() {
 
       <div style={{ width: '100%', maxWidth: 440, position: 'relative', zIndex: 1 }}>
         {/* Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginBottom: 28 }}>
           <div style={{
-            width: 48, height: 48, backgroundColor: '#6d28d9',
+            width: 56, height: 56, backgroundColor: '#ffffff',
             border: '3px solid #0d0d0d', borderRadius: 10,
-            boxShadow: '4px 4px 0 #0d0d0d',
+            boxShadow: '4px 4px 0 #0d0d0d', padding: 4,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            flexShrink: 0,
           }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
+            <img
+              src="/logo-smkn3.png"
+              alt="Logo SMK Negeri 3 Pandeglang"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
           <div>
-            <div style={{ fontSize: 24, fontWeight: 900, color: '#0d0d0d', letterSpacing: '-0.02em', lineHeight: 1 }}>
+            <div style={{ fontSize: 24, fontWeight: 900, color: '#0d0d0d', letterSpacing: '-0.02em', lineHeight: 1.05 }}>
               PresensiIoT
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 2 }}>
-              Panel Administrator
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>
+              SMK Negeri 3 Pandeglang
             </div>
           </div>
         </div>
@@ -261,26 +264,6 @@ export default function LoginPage() {
               )}
             </button>
           </form>
-        </div>
-
-        {/* Demo Credentials Hint */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: 12,
-          backgroundColor: '#facc15', border: '2.5px solid #0d0d0d',
-          borderRadius: 8, boxShadow: '4px 4px 0 #0d0d0d',
-          padding: '12px 16px', marginTop: 20,
-        }}>
-          <div style={{
-            width: 32, height: 32, backgroundColor: '#fff',
-            border: '2px solid #0d0d0d', borderRadius: 6,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            flexShrink: 0,
-          }}>
-            <Key size={15} />
-          </div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#0d0d0d' }}>
-            Demo: <code style={{ background: 'rgba(255,255,255,0.5)', padding: '1px 5px', borderRadius: 3, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>admin@sekolah.id</code> / <code style={{ background: 'rgba(255,255,255,0.5)', padding: '1px 5px', borderRadius: 3, fontFamily: "'JetBrains Mono', monospace", fontSize: 11 }}>admin123</code>
-          </div>
         </div>
       </div>
     </div>
