@@ -33,22 +33,32 @@
 #include <SPI.h>
 #include <WebSocketsClient.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <Wire.h>
 
 // --- KONFIGURASI WIFI & SERVER ---
 const char *ssid = "15";
 const char *password = "Kartono@";
-const char *serverUrl = "http://10.242.221.155:8000/api/attendance/scan";
+const char *serverUrl = "https://presensi-smkn3pdg.kartono.my.id/api/attendance/scan";
 const char *deviceToken = "fhpKlAB9uuUQeOreL4PPChk38oE7dh6q";
 
 // --- DEVICE STATUS URLS ---
 const char *deviceOnlineUrl =
-    "http://10.242.221.155:8000/api/devices/online-by-token";
+    "https://presensi-smkn3pdg.kartono.my.id/api/devices/online-by-token";
 const char *deviceOfflineUrl =
-    "http://10.242.221.155:8000/api/devices/offline-by-token";
+    "https://presensi-smkn3pdg.kartono.my.id/api/devices/offline-by-token";
 
 // --- WEBSOCKET CONFIG ---
-const char *websocketServer = "10.242.221.155";
+const char *websocketServer = "presensi-smkn3pdg.kartono.my.id";
+
+bool beginHttpRequest(HTTPClient &http, WiFiClientSecure &secureClient,
+                      const char *url) {
+  if (strncmp(url, "https://", 8) == 0) {
+    secureClient.setInsecure();
+    return http.begin(secureClient, url);
+  }
+  return http.begin(url);
+}
 const int websocketPort = 8080;
 const char *websocketPath =
     "/app/a7f3c8e2b9d1f4a6c5e7b2d8f1a3c6e9?protocol=7"; // Pusher-compatible
@@ -89,8 +99,9 @@ void updateLcd(String line1, String line2) {
 }
 
 void sendDeviceOnline() {
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(deviceOnlineUrl);
+  beginHttpRequest(http, secureClient, deviceOnlineUrl);
   http.setTimeout(5000); // 5 second timeout
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
@@ -109,8 +120,9 @@ void sendDeviceOnline() {
 }
 
 void sendDeviceOffline() {
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(deviceOfflineUrl);
+  beginHttpRequest(http, secureClient, deviceOfflineUrl);
   http.setTimeout(5000); // 5 second timeout
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
@@ -288,8 +300,9 @@ void connectToWiFi() {
 }
 
 void sendAttendance(String uid) {
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(serverUrl);
+  beginHttpRequest(http, secureClient, serverUrl);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
 

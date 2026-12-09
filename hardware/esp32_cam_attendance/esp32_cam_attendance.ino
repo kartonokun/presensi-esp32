@@ -71,6 +71,7 @@
 #include <MFRC522.h>
 #include <SPI.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <Wire.h>
 
 // Set 1 untuk aktifkan LCD I2C di GPIO 3 (SDA) & GPIO 1 (SCL) (Serial
@@ -91,10 +92,19 @@
 // --- KONFIGURASI WIFI & SERVER ---
 const char *ssid = "15";
 const char *password = "Kartono@";
-const char *serverUrl = "http://10.92.24.155:8000/api/attendance/scan";
+const char *serverUrl = "https://presensi-smkn3pdg.kartono.my.id/api/attendance/scan";
 const char *deviceToken = "T2x0nlCLZkcv2vIkMsCES1ZfF3TDchWT";
 const char *heartbeatUrl =
-    "http://10.92.24.155:8000/api/devices/online-by-token";
+    "https://presensi-smkn3pdg.kartono.my.id/api/devices/online-by-token";
+
+bool beginHttpRequest(HTTPClient &http, WiFiClientSecure &secureClient,
+                      const char *url) {
+  if (strncmp(url, "https://", 8) == 0) {
+    secureClient.setInsecure();
+    return http.begin(secureClient, url);
+  }
+  return http.begin(url);
+}
 
 // --- HEARTBEAT ---
 unsigned long lastHeartbeat = 0;
@@ -422,8 +432,9 @@ bool sendDeviceOnline() {
     return false;
   }
 
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(heartbeatUrl);
+  beginHttpRequest(http, secureClient, heartbeatUrl);
   http.setTimeout(5000);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
@@ -604,8 +615,9 @@ void sendAttendanceWithPhoto(String uid, camera_fb_t *fb) {
   memcpy(postBuf + head.length(), fb->buf, fb->len);
   memcpy(postBuf + head.length() + fb->len, tail.c_str(), tail.length());
 
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(serverUrl);
+  beginHttpRequest(http, secureClient, serverUrl);
   http.addHeader("Accept", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
   http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
@@ -628,8 +640,9 @@ void sendAttendanceWithPhoto(String uid, camera_fb_t *fb) {
 }
 
 void sendAttendanceNoPhoto(String uid) {
+  WiFiClientSecure secureClient;
   HTTPClient http;
-  http.begin(serverUrl);
+  beginHttpRequest(http, secureClient, serverUrl);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", deviceToken);
   http.setTimeout(10000);
