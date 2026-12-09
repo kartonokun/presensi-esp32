@@ -134,5 +134,14 @@ jobs:
         run: |
           BASE_URL="${DEPLOY_URL:-https://presensi-smkn3pdg.kartono.my.id}"
           BASE_URL="${BASE_URL%/}"
-          curl -fsS -X POST "${BASE_URL}/deploy-hook.php" \
-            -H "X-Deploy-Token: ${DEPLOY_TOKEN}"
+          HTTP_CODE=$(curl -sS -o /tmp/deploy_resp.txt -w "%{http_code}" -X POST "${BASE_URL}/deploy-hook.php" -H "X-Deploy-Token: ${DEPLOY_TOKEN}")
+          if [ "$HTTP_CODE" = "404" ]; then
+            echo "Retrying via /public/deploy-hook.php..."
+            HTTP_CODE=$(curl -sS -o /tmp/deploy_resp.txt -w "%{http_code}" -X POST "${BASE_URL}/public/deploy-hook.php" -H "X-Deploy-Token: ${DEPLOY_TOKEN}")
+          fi
+          cat /tmp/deploy_resp.txt
+          echo ""
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Deploy hook failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
