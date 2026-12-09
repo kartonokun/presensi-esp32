@@ -35,8 +35,8 @@ jobs:
         working-directory: backend
         run: |
           cp .env.example .env
-          php artisan key:generate
           composer install --prefer-dist --no-progress --no-interaction
+          php artisan key:generate
           php artisan test
 
       - name: Prepare Production Backend
