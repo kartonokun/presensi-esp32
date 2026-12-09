@@ -12,7 +12,9 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "pusher/pusher-php-server": "^7.2",
-        "resend/resend-laravel": "*"
+        "resend/resend-laravel": "*",
+        "shuchkin/simplexlsx": "*",
+        "shuchkin/simplexlsxgen": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

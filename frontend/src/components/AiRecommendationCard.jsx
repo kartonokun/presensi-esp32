@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import api from '../lib/api';
+import MarkdownRenderer from './MarkdownRenderer';
 
 export default function AiRecommendationCard() {
   const [recommendation, setRecommendation] = useState(null);
@@ -26,7 +27,7 @@ export default function AiRecommendationCard() {
   useEffect(() => { fetchRecommendation(); }, []);
 
   return (
-    <div className="nb-card p-7 bg-[#6d28d9] text-white border-[2.5px] border-black shadow-[6px_6px_0_#0d0d0d]">
+    <div className="nb-card p-7 !bg-[#6d28d9] text-white border-[2.5px] border-black shadow-[6px_6px_0_#0d0d0d]">
       <div className="flex items-center justify-between mb-5 pb-4 border-b-2 border-white/20">
         <div className="flex items-center gap-4">
           <div className="w-11 h-11 bg-[#facc15] border-[2.5px] border-black shadow-[3px_3px_0_#0d0d0d] flex items-center justify-center rounded-lg flex-shrink-0">
@@ -55,8 +56,12 @@ export default function AiRecommendationCard() {
           <span className="text-sm font-bold text-violet-100">Gemini AI sedang menganalisis data kehadiran...</span>
         </div>
       ) : (
-        <div className="text-sm font-bold text-white leading-relaxed whitespace-pre-wrap bg-black/15 border-[2px] border-black p-5 rounded-lg">
-          {recommendation ?? 'Belum ada data yang cukup untuk dianalisis.'}
+        <div className="bg-[#faf6ef] text-[#0d0d0d] border-[2.5px] border-black p-5 rounded-lg shadow-[3px_3px_0_#0d0d0d] max-h-[420px] overflow-y-auto">
+          {recommendation ? (
+            <MarkdownRenderer content={recommendation} />
+          ) : (
+            <p className="text-sm font-bold text-gray-500">Belum ada data yang cukup untuk dianalisis.</p>
+          )}
         </div>
       )}
     </div>

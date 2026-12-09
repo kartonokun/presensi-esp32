@@ -9,6 +9,9 @@ use App\Http\Middleware\VerifyDeviceToken;
 use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\AttendanceLogController;
+use App\Http\Controllers\Api\ManualAttendanceController;
+use App\Http\Controllers\Api\MessageLogController;
+use App\Http\Controllers\Api\StorageController;
 
 // Auth routes (public)
 Route::post('/login', [AuthController::class, 'login']);
@@ -31,7 +34,23 @@ Route::get('/rfid/latest', [AttendanceController::class, 'getLatestRfid']);
 // Public Display routes
 Route::get('/public/attendances/latest', [AttendanceController::class, 'publicLatest']);
 Route::get('/public/devices', function () {
-    return response()->json(\App\Models\Device::select('id', 'name', 'location')->get());
+    $cutoff = now()->subSeconds(75);
+    $devices = \App\Models\Device::where('is_active', true)
+        ->select('id', 'name', 'location', 'type', 'is_online', 'ip_address', 'last_heartbeat_at')
+        ->get()
+        ->map(function ($d) use ($cutoff) {
+            $online = (bool) $d->is_online && $d->last_heartbeat_at && $d->last_heartbeat_at->gte($cutoff);
+            return [
+                'id'         => $d->id,
+                'name'       => $d->name,
+                'location'   => $d->location,
+                'type'       => $d->type,
+                'is_online'  => $online,
+                'ip_address' => $d->ip_address,
+            ];
+        });
+
+    return response()->json($devices);
 });
 
 // Dashboard & Management Routes (Secured)
@@ -39,17 +58,36 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
     Route::get('/attendance/today', [DashboardController::class, 'today']);
     Route::get('/attendance', [DashboardController::class, 'attendance']);
+    Route::get('/attendance/export', [DashboardController::class, 'exportAttendance']);
+    Route::get('/attendance/recap/weekly', [DashboardController::class, 'weeklyRecap']);
+    Route::get('/attendance/recap/weekly/export', [DashboardController::class, 'exportWeeklyRecap']);
+    Route::get('/attendance/recap/monthly', [DashboardController::class, 'monthlyRecap']);
+    Route::get('/attendance/recap/monthly/export', [DashboardController::class, 'exportMonthlyRecap']);
+    Route::get('/manual-attendance', [ManualAttendanceController::class, 'index']);
+    Route::get('/manual-attendance/export', [ManualAttendanceController::class, 'export']);
+    Route::post('/manual-attendance/correct', [ManualAttendanceController::class, 'correct']);
+    Route::post('/manual-attendance/mass', [ManualAttendanceController::class, 'massUpdate']);
+    Route::get('/message-logs', [MessageLogController::class, 'index']);
+    Route::get('/storage', [StorageController::class, 'index']);
+    Route::post('/storage/cleanup', [StorageController::class, 'cleanup']);
+    Route::post('/storage/settings', [StorageController::class, 'updateSettings']);
     Route::get('/dashboard/trend', [DashboardController::class, 'attendanceTrend']);
     
     Route::get('/students', [DashboardController::class, 'students']);
+    Route::get('/students/export', [DashboardController::class, 'exportStudents']);
     Route::post('/students', [DashboardController::class, 'store']);
     Route::put('/students/{id}', [DashboardController::class, 'update']);
     Route::delete('/students/{id}', [DashboardController::class, 'deleteStudent']);
     Route::get('/students/template/download', [DashboardController::class, 'downloadTemplate']);
     Route::post('/students/import', [DashboardController::class, 'importCsv']);
-    // Face enroll
+    Route::get('/students/promote/preview', [DashboardController::class, 'promotePreview']);
+    Route::post('/students/promote', [DashboardController::class, 'promoteStudents']);
+    // Face enroll & card register
     Route::post('/students/{student}/enroll-face', [DashboardController::class, 'enrollFace']);
     Route::delete('/students/{student}/enroll-face', [DashboardController::class, 'deleteEnrolledFace']);
+    Route::post('/students/enroll-cam-request', [DashboardController::class, 'requestCamCapture']);
+    Route::get('/students/enroll-cam-latest', [DashboardController::class, 'getLatestCamCapture']);
+    Route::post('/students/register-card-request', [DashboardController::class, 'requestCardScan']);
     
     // Users Management
     Route::apiResource('users', \App\Http\Controllers\Api\UserController::class)->except(['show']);
@@ -80,5 +118,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/settings', [SettingController::class, 'update']);
     Route::get('/settings/api-keys', [SettingController::class, 'apiKeys']);
     Route::post('/settings/api-keys', [SettingController::class, 'updateApiKeys']);
+    Route::post('/settings/test-connection', [SettingController::class, 'testApiKeyConnection']);
+    Route::post('/settings/toggle-group', [SettingController::class, 'toggleApiKeyGroup']);
 });
 Route::get('/settings/public', [SettingController::class, 'publicConfig']);

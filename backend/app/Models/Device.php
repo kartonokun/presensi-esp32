@@ -11,6 +11,7 @@ class Device extends Model
         'type',
         'device_token',
         'location',
+        'ip_address',
         'is_active',
         'last_seen_at',
         'is_online',

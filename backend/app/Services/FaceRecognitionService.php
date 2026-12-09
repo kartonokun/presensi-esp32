@@ -60,12 +60,57 @@ class FaceRecognitionService
     }
 
     /**
+     * Compare an attendance photo against multiple reference samples (e.g. front, left, right).
+     * Stops immediately on the first match to conserve API quota.
+     *
+     * @param string   $attendancePhotoPath
+     * @param string[] $referencePhotoPaths
+     * @return array{match: bool, confidence: float|null, error: string|null, skipped: bool}
+     */
+    public function compareAgainstSamples(string $attendancePhotoPath, array $referencePhotoPaths): array
+    {
+        if (!$this->isEnabled()) {
+            return $this->skip('Face recognition dinonaktifkan');
+        }
+
+        if (empty($referencePhotoPaths)) {
+            return $this->skip('Foto referensi siswa belum di-enroll');
+        }
+
+        $best = null;
+        foreach ($referencePhotoPaths as $refPath) {
+            $result = $this->compare($attendancePhotoPath, $refPath);
+            if ($result['skipped']) {
+                continue;
+            }
+            if ($result['match']) {
+                return $result;
+            }
+            if ($best === null || ($result['confidence'] ?? -1) > ($best['confidence'] ?? -1)) {
+                $best = $result;
+            }
+        }
+
+        return $best ?? $this->skip('Foto referensi siswa tidak ditemukan di storage');
+    }
+
+    /**
      * Check whether face recognition is active and the student has a reference photo.
      * Useful to decide whether to even accept a photo from the ESP32-CAM.
      */
     public function shouldVerify(?string $referencePhotoPath): bool
     {
         return $this->isEnabled() && !empty($referencePhotoPath);
+    }
+
+    /**
+     * Check whether face recognition is active and at least one reference sample exists.
+     *
+     * @param string[] $referencePhotoPaths
+     */
+    public function shouldVerifyAny(array $referencePhotoPaths): bool
+    {
+        return $this->isEnabled() && !empty($referencePhotoPaths);
     }
 
     // ── Providers ─────────────────────────────────────────────────────────────

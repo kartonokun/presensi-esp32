@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Brain, RefreshCw, Sparkles, TrendingDown, UserX, AlertTriangle } from 'lucide-react';
 import Skeleton from '../components/Skeleton';
+import MarkdownRenderer from '../components/MarkdownRenderer';
 import api from '../lib/api';
 
 function InsightCard({ icon: Icon, bgClass, label, value, subtext }) {
@@ -52,7 +53,7 @@ export default function AiAnalyticsPage() {
   return (
     <div className="space-y-8">
       {/* Header Card */}
-      <div className="nb-card p-7 bg-[#6d28d9] text-white border-[2.5px] border-black shadow-[6px_6px_0_#0d0d0d]">
+      <div className="nb-card p-7 !bg-[#6d28d9] text-white border-[2.5px] border-black shadow-[6px_6px_0_#0d0d0d]">
         <div className="flex items-center justify-between gap-6 flex-wrap">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 bg-[#facc15] border-[2.5px] border-black shadow-[3px_3px_0_#0d0d0d] flex items-center justify-center rounded-lg flex-shrink-0">
@@ -105,8 +106,12 @@ export default function AiAnalyticsPage() {
             <Skeleton.Text lines={6} />
           </div>
         ) : (
-          <div className="text-sm font-bold text-[#0d0d0d] leading-relaxed whitespace-pre-wrap bg-[#faf6ef] border-[2.5px] border-black p-6 rounded-lg shadow-[3px_3px_0_#0d0d0d]">
-            {recommendation || 'Klik "Perbarui Analisis" untuk memicu analisis AI kehadiran siswa.'}
+          <div className="bg-[#faf6ef] text-[#0d0d0d] border-[2.5px] border-black p-6 rounded-lg shadow-[3px_3px_0_#0d0d0d]">
+            {recommendation ? (
+              <MarkdownRenderer content={recommendation} />
+            ) : (
+              <p className="text-sm font-bold text-gray-500">Klik "Perbarui Analisis" untuk memicu analisis AI kehadiran siswa.</p>
+            )}
           </div>
         )}
       </div>

@@ -28,7 +28,7 @@ function FeedItem({ item }) {
         <div className="text-sm font-extrabold text-[#0d0d0d] truncate">{item.student?.name ?? item.student}</div>
         <div className="text-xs font-semibold text-gray-500 flex items-center gap-1 mt-0.5">
           <MapPin size={11} className="text-[#0d0d0d]" />
-          <span>{item.device?.location ?? item.device} · {item.student?.class_name ?? item.class}</span>
+          <span>{item.device?.location ?? item.device?.name ?? 'Presensi Manual'} · {item.student?.class_name ?? item.class}</span>
         </div>
       </div>
       <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
@@ -59,7 +59,8 @@ export default function LiveFeed({ initialFeed = [] }) {
   const fetchLatestAttendance = async () => {
     try {
       const res = await api.get('/attendance/today');
-      setFeed(res.data.data ?? []);
+      const items = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+      setFeed(items);
     } catch (_) {
       // silently ignore
     } finally {

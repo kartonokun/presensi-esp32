@@ -1,0 +1,438 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\SendManualAttendanceNotification;
+use App\Models\Attendance;
+use App\Models\AttendanceAuditLog;
+use App\Models\Setting;
+use App\Models\Student;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class ManualAttendanceController extends Controller
+{
+    public const MANUAL_STATUSES = ['sick', 'excused', 'early_leave', 'school_duty', 'remote_learning'];
+    public const PRESENT_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning'];
+
+    public function index(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $date = $request->input('date', Carbon::today($timezone)->format('Y-m-d'));
+        $dayStart = Carbon::parse($date, $timezone)->startOfDay();
+        $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
+
+        // Dynamic summary across all students for the selected date
+        $totalStudents = Student::count();
+        $dayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
+            ->get(['id', 'student_id', 'type', 'status', 'source', 'scanned_at', 'actual_checkout_at', 'officer_name', 'notes']);
+
+        $inByStudent = [];
+        $outByStudent = [];
+        foreach ($dayAttendances as $att) {
+            if ($att->type === 'in') {
+                $inByStudent[$att->student_id] = $att;
+            } elseif ($att->type === 'out') {
+                $outByStudent[$att->student_id] = $att;
+            }
+        }
+
+        $hadirCount = 0;
+        foreach (Student::pluck('id') as $sid) {
+            $in = $inByStudent[$sid] ?? null;
+            $out = $outByStudent[$sid] ?? null;
+            $effectiveStatus = ($out && $out->status === 'early_leave')
+                ? 'early_leave'
+                : ($in->status ?? null);
+
+            if ($effectiveStatus && in_array($effectiveStatus, self::PRESENT_STATUSES, true)) {
+                $hadirCount++;
+            }
+        }
+        $tidakHadirCount = max(0, $totalStudents - $hadirCount);
+
+        // Filtered & paginated student list
+        $query = $this->buildStudentQuery($request);
+
+        $paginated = $query->orderBy('class_name')->orderBy('name')->paginate(25);
+
+        $rows = collect($paginated->items())->map(function ($student) use ($inByStudent, $outByStudent, $timezone) {
+            $in = $inByStudent[$student->id] ?? null;
+            $out = $outByStudent[$student->id] ?? null;
+
+            $effectiveStatus = ($out && $out->status === 'early_leave')
+                ? 'early_leave'
+                : ($in->status ?? 'unrecorded');
+
+            $source = $out?->source ?? $in?->source ?? null;
+
+            return [
+                'student_id'   => $student->id,
+                'name'         => $student->name,
+                'nisn'         => $student->nisn,
+                'class_name'   => $student->class_name,
+                'check_in_at'  => $in && $in->scanned_at && in_array($in->status, ['present', 'late', 'early_leave'], true)
+                    ? Carbon::parse($in->scanned_at)->timezone($timezone)->format('H:i:s')
+                    : null,
+                'check_out_at' => $out && ($out->actual_checkout_at || $out->scanned_at)
+                    ? Carbon::parse($out->actual_checkout_at ?? $out->scanned_at)->timezone($timezone)->format('H:i:s')
+                    : null,
+                'status'       => $effectiveStatus,
+                'source'       => $source,
+                'officer_name' => $out?->officer_name ?? $in?->officer_name ?? null,
+                'notes'        => $out?->notes ?? $in?->notes ?? null,
+            ];
+        });
+
+        $classes = Student::query()
+            ->whereNotNull('class_name')
+            ->whereRaw("TRIM(class_name) != ''")
+            ->selectRaw('TRIM(class_name) as class_name')
+            ->distinct()
+            ->orderBy('class_name')
+            ->pluck('class_name')
+            ->values();
+
+        $recentLogs = AttendanceAuditLog::with('student:id,name,class_name')
+            ->orderByDesc('id')
+            ->take(15)
+            ->get();
+
+        return response()->json([
+            'date'         => $date,
+            'summary'      => [
+                'hadir'          => $hadirCount,
+                'tidak_hadir'    => $tidakHadirCount,
+                'total_students' => $totalStudents,
+            ],
+            'classes'      => $classes,
+            'recent_logs'  => $recentLogs,
+            'data'         => $rows,
+            'current_page' => $paginated->currentPage(),
+            'last_page'    => $paginated->lastPage(),
+            'total'        => $paginated->total(),
+        ]);
+    }
+
+    public function export(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $date = $request->input('date', Carbon::today($timezone)->format('Y-m-d'));
+        $dayStart = Carbon::parse($date, $timezone)->startOfDay();
+        $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
+
+        $dayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
+            ->get(['student_id', 'type', 'status', 'source', 'scanned_at', 'actual_checkout_at', 'officer_name', 'notes']);
+
+        $inByStudent = [];
+        $outByStudent = [];
+        foreach ($dayAttendances as $att) {
+            if ($att->type === 'in') {
+                $inByStudent[$att->student_id] = $att;
+            } elseif ($att->type === 'out') {
+                $outByStudent[$att->student_id] = $att;
+            }
+        }
+
+        $statusLabels = [
+            'present'         => 'HADIR',
+            'late'            => 'TERLAMBAT',
+            'sick'            => 'SAKIT',
+            'excused'         => 'IZIN',
+            'early_leave'     => 'PULANG CEPAT',
+            'school_duty'     => 'TUGAS SEKOLAH',
+            'remote_learning' => 'PJJ',
+            'unrecorded'      => 'BELUM ABSEN',
+        ];
+
+        $students = $this->buildStudentQuery($request)->orderBy('class_name')->orderBy('name')->get();
+        $rows = [['No', 'Nama Murid', 'NISN', 'Kelas', 'Jam Presensi Masuk', 'Jam Presensi Pulang', 'Status', 'Sumber', 'Petugas', 'Keterangan']];
+
+        foreach ($students as $i => $student) {
+            $in = $inByStudent[$student->id] ?? null;
+            $out = $outByStudent[$student->id] ?? null;
+            $effectiveStatus = ($out && $out->status === 'early_leave')
+                ? 'early_leave'
+                : ($in->status ?? 'unrecorded');
+
+            $checkIn = $in && $in->scanned_at && in_array($in->status, ['present', 'late', 'early_leave'], true)
+                ? Carbon::parse($in->scanned_at)->timezone($timezone)->format('H:i:s') . ' WIB'
+                : '-';
+            $checkOut = $out && ($out->actual_checkout_at || $out->scanned_at)
+                ? Carbon::parse($out->actual_checkout_at ?? $out->scanned_at)->timezone($timezone)->format('H:i:s') . ' WIB'
+                : '-';
+            $source = $out?->source ?? $in?->source ?? null;
+
+            $rows[] = [
+                $i + 1,
+                $student->name,
+                $student->nisn,
+                $student->class_name,
+                $checkIn,
+                $checkOut,
+                $statusLabels[$effectiveStatus] ?? strtoupper($effectiveStatus),
+                $source ? ($source === 'iot' ? 'RFID/IoT' : 'Manual') : '-',
+                $out?->officer_name ?? $in?->officer_name ?? '-',
+                $out?->notes ?? $in?->notes ?? '-',
+            ];
+        }
+
+        $format = strtolower($request->input('format', 'csv'));
+        $baseName = "presensi_manual_{$date}";
+
+        if ($format === 'xlsx') {
+            $binary = \Shuchkin\SimpleXLSXGen::fromArray($rows)->__toString();
+            return response($binary, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"{$baseName}.xlsx\"",
+                'Cache-Control' => 'no-cache, must-revalidate',
+            ]);
+        }
+
+        return response()->stream(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            foreach ($rows as $row) {
+                fputcsv($out, $row);
+            }
+            fclose($out);
+        }, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$baseName}.csv\"",
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
+    }
+
+    private function buildStudentQuery(Request $request)
+    {
+        $query = Student::query();
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%")
+                  ->orWhere('class_name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('grade') && $request->grade !== 'all') {
+            $grade = strtoupper($request->grade);
+            if ($grade === 'LULUS') {
+                $query->whereRaw('UPPER(class_name) = ?', ['LULUS']);
+            } elseif (in_array($grade, ['X', 'XI', 'XII'], true)) {
+                $query->where(function ($q) use ($grade) {
+                    $q->whereRaw('UPPER(class_name) = ?', [$grade])
+                      ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade}-%"])
+                      ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade} %"])
+                      ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade}/%"]);
+                });
+            }
+        }
+
+        if ($request->filled('class_name') && $request->class_name !== 'all') {
+            $normalized = strtoupper(trim($request->class_name));
+            $query->whereRaw('TRIM(UPPER(class_name)) = ?', [$normalized]);
+        }
+
+        return $query;
+    }
+
+    public function correct(Request $request)
+    {
+        $validated = $request->validate([
+            'student_id'           => 'required|exists:students,id',
+            'date'                 => 'required|date',
+            'status'               => 'required|in:' . implode(',', self::MANUAL_STATUSES),
+            'officer_name'         => 'required|string|max:120',
+            'notes'                => 'nullable|string|max:1000',
+            'actual_checkout_time' => 'nullable|date_format:H:i',
+        ]);
+
+        $student = Student::findOrFail($validated['student_id']);
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+
+        $auditLog = DB::transaction(function () use ($student, $validated, $request, $timezone) {
+            return $this->applyManualStatusForStudent(
+                $student,
+                $validated['date'],
+                $validated['status'],
+                $validated['officer_name'],
+                $validated['notes'] ?? null,
+                $validated['actual_checkout_time'] ?? null,
+                'single_correction',
+                $request->user()?->id,
+                $timezone,
+                'single_' . Str::uuid()
+            );
+        });
+
+        SendManualAttendanceNotification::dispatch($auditLog->id);
+        $this->clearDashboardCaches($validated['date']);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "Presensi {$student->name} berhasil diperbarui.",
+            'log'     => $auditLog->fresh('student:id,name,class_name'),
+        ]);
+    }
+
+    public function massUpdate(Request $request)
+    {
+        $validated = $request->validate([
+            'date'                 => 'required|date',
+            'status'               => 'required|in:' . implode(',', self::MANUAL_STATUSES),
+            'officer_name'         => 'required|string|max:120',
+            'notes'                => 'required|string|max:1000',
+            'actual_checkout_time' => 'nullable|date_format:H:i',
+        ]);
+
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $batchId = (string) Str::uuid();
+        $students = Student::orderBy('id')->get();
+
+        $auditLogs = DB::transaction(function () use ($students, $validated, $request, $timezone, $batchId) {
+            $logs = [];
+            foreach ($students as $student) {
+                $logs[] = $this->applyManualStatusForStudent(
+                    $student,
+                    $validated['date'],
+                    $validated['status'],
+                    $validated['officer_name'],
+                    $validated['notes'],
+                    $validated['actual_checkout_time'] ?? null,
+                    'mass_attendance',
+                    $request->user()?->id,
+                    $timezone,
+                    "mass_{$batchId}_{$student->id}"
+                );
+            }
+            return $logs;
+        });
+
+        foreach ($auditLogs as $log) {
+            SendManualAttendanceNotification::dispatch($log->id);
+        }
+
+        $this->clearDashboardCaches($validated['date']);
+
+        return response()->json([
+            'status'        => 'success',
+            'updated_count' => count($auditLogs),
+            'message'       => 'Presensi massal berhasil diterapkan kepada ' . count($auditLogs) . ' murid.',
+        ]);
+    }
+
+    private function applyManualStatusForStudent(
+        Student $student,
+        string $date,
+        string $newStatus,
+        string $officerName,
+        ?string $notes,
+        ?string $actualCheckoutTime,
+        string $action,
+        ?int $userId,
+        string $timezone,
+        string $dedupKey
+    ): AttendanceAuditLog {
+        $dayStart = Carbon::parse($date, $timezone)->startOfDay();
+        $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
+
+        $existingIn = Attendance::where('student_id', $student->id)
+            ->whereBetween('scanned_at', [$dayStart, $dayEnd])
+            ->where('type', 'in')
+            ->first();
+
+        $existingOut = Attendance::where('student_id', $student->id)
+            ->whereBetween('scanned_at', [$dayStart, $dayEnd])
+            ->where('type', 'out')
+            ->first();
+
+        $previousStatus = ($existingOut && $existingOut->status === 'early_leave')
+            ? 'early_leave'
+            : ($existingIn->status ?? 'unrecorded');
+
+        $actualCheckoutAt = null;
+
+        if ($newStatus === 'early_leave') {
+            $timeStr = $actualCheckoutTime ?: Carbon::now($timezone)->format('H:i');
+            $actualCheckoutAt = Carbon::parse("{$date} {$timeStr}:00", $timezone);
+
+            // Preserve existing 'in' record completely; record checkout in 'out' record
+            if ($existingOut) {
+                $existingOut->update([
+                    'status'             => 'early_leave',
+                    'source'             => $existingOut->device_id ? $existingOut->source : 'manual',
+                    'officer_name'       => $officerName,
+                    'notes'              => $notes,
+                    'actual_checkout_at' => $actualCheckoutAt,
+                    'updated_by'         => $userId,
+                ]);
+                $attendance = $existingOut;
+            } else {
+                $attendance = Attendance::create([
+                    'student_id'         => $student->id,
+                    'device_id'          => null,
+                    'type'               => 'out',
+                    'status'             => 'early_leave',
+                    'source'             => 'manual',
+                    'officer_name'       => $officerName,
+                    'notes'              => $notes,
+                    'actual_checkout_at' => $actualCheckoutAt,
+                    'updated_by'         => $userId,
+                    'scanned_at'         => $actualCheckoutAt,
+                ]);
+            }
+        } else {
+            if ($existingIn) {
+                // Keep original scanned_at and device_id untouched so RFID/IoT history is preserved
+                $existingIn->update([
+                    'status'       => $newStatus,
+                    'source'       => $existingIn->device_id ? ($existingIn->source ?: 'iot') : 'manual',
+                    'officer_name' => $officerName,
+                    'notes'        => $notes,
+                    'updated_by'   => $userId,
+                ]);
+                $attendance = $existingIn;
+            } else {
+                $nowTime = Carbon::now($timezone)->format('H:i:s');
+                $attendance = Attendance::create([
+                    'student_id'   => $student->id,
+                    'device_id'    => null,
+                    'type'         => 'in',
+                    'status'       => $newStatus,
+                    'source'       => 'manual',
+                    'officer_name' => $officerName,
+                    'notes'        => $notes,
+                    'updated_by'   => $userId,
+                    'scanned_at'   => Carbon::parse("{$date} {$nowTime}", $timezone),
+                ]);
+            }
+        }
+
+        return AttendanceAuditLog::create([
+            'attendance_id'      => $attendance->id,
+            'student_id'         => $student->id,
+            'user_id'            => $userId,
+            'attendance_date'    => $date,
+            'action'             => $action,
+            'previous_status'    => $previousStatus,
+            'new_status'         => $newStatus,
+            'officer_name'       => $officerName,
+            'notes'              => $notes,
+            'actual_checkout_at' => $actualCheckoutAt,
+            'wa_status'          => 'pending',
+            'wa_dedup_key'       => $dedupKey,
+        ]);
+    }
+
+    private function clearDashboardCaches(string $date): void
+    {
+        Cache::forget('dashboard_stats_overall');
+        Cache::forget('attendance_today_' . $date);
+        Cache::increment('attendance_cache_version');
+    }
+}

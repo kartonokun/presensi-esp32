@@ -17,118 +17,140 @@ class AttendanceController extends Controller
     public function scan(Request $request)
     {
         $request->validate(['rfid_uid' => 'required|string']);
-        
+
         $device = $request->attributes->get('device');
-        
-        // Caching for Polling (No WebSocket dependency)
+
+        // ── Mode Enroll Wajah: simpan foto ke cache & jangan catat absen ─────
+        if (\Illuminate\Support\Facades\Cache::get("enroll_capture_mode_{$device->id}")
+            && ($request->hasFile('photo') || $request->filled('photo_base64'))) {
+            $enrollTempPath = $this->storeIncomingPhoto($request, 'enroll_temp');
+            if ($enrollTempPath) {
+                \Illuminate\Support\Facades\Cache::put("last_cam_capture_{$device->id}", [
+                    'path'        => $enrollTempPath,
+                    'url'         => asset('storage/' . $enrollTempPath),
+                    'captured_at' => now()->toIso8601String(),
+                ], 120);
+                \Illuminate\Support\Facades\Cache::forget("enroll_capture_mode_{$device->id}");
+                return response()->json(['status' => 'enroll_success', 'message' => 'Foto enroll berhasil diambil']);
+            }
+        }
+
+        // ── Cache RFID terbaru untuk polling dashboard ────────────────────────
         \Illuminate\Support\Facades\Cache::put("last_scanned_rfid_{$device->id}", $request->rfid_uid, 30);
         \Illuminate\Support\Facades\Cache::put('last_scanned_rfid', $request->rfid_uid, 30);
-        
-        // ... (rest of the logic)
-        
-        
-        // Broadcast card scanned immediately for UUID auto-fill in Add Student modal
+
+        // ── Broadcast unregistered-card event (auto-fill modal tambah siswa) ──
         try {
             broadcast(new \App\Events\UnregisteredCardScanned(
-                $request->rfid_uid,
-                $device->id,
-                $device->name,
+                $request->rfid_uid, $device->id, $device->name,
             ));
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::warning('Broadcasting UnregisteredCardScanned failed', ['error' => $e->getMessage()]);
+            \Illuminate\Support\Facades\Log::warning('Broadcast UnregisteredCardScanned gagal', ['error' => $e->getMessage()]);
         }
-        
+
+        // ── Cari siswa — satu query dengan kolom yang dibutuhkan saja ─────────
+        // Gunakan select() agar tidak tarik kolom besar (reference_photos JSON)
+        // di sini; nanti diload lagi jika perlu face recognition.
         $student = \App\Models\Student::where('rfid_uid', $request->rfid_uid)->first();
-        
+
+        // ── Mode Daftar Kartu dari Form Tambah/Edit Siswa ─────────────────────
+        if (\Illuminate\Support\Facades\Cache::get("register_card_mode_{$device->id}")) {
+            \Illuminate\Support\Facades\Cache::forget("register_card_mode_{$device->id}");
+            if ($student) {
+                return response()->json([
+                    'status'   => 'card_exists',
+                    'message'  => 'Kartu sudah terdaftar atas nama ' . $student->name,
+                    'student'  => $student->name,
+                    'rfid_uid' => $request->rfid_uid,
+                ], 200);
+            }
+            return response()->json([
+                'status'   => 'card_captured',
+                'message'  => 'Kartu berhasil dibaca untuk pendaftaran',
+                'rfid_uid' => $request->rfid_uid,
+            ], 200);
+        }
+
         if (!$student) {
             return response()->json(['status' => 'failed', 'message' => 'Kartu tidak terdaftar'], 404);
         }
-        
-        // Determine type (in/out) and status (present/late)
-        $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
-        $now = Carbon::now($timezone);
-        $today = Carbon::today($timezone);
-        $timeIn = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_in', '07:00'), $timezone);
-        $timeOut = Carbon::createFromFormat('H:i', \App\Models\Setting::get('time_out', '15:00'), $timezone);
-        $lateTolerance = (int) \App\Models\Setting::get('late_tolerance', 15);
 
-        // Determine if In or Out (default In)
+        // ── Ambil semua settings sekali pakai Cache::many() (1 round trip) ───
+        $settings = \Illuminate\Support\Facades\Cache::remember('app_settings_scan', 60, function () {
+            $rows = \App\Models\Setting::whereIn('key', [
+                'timezone', 'time_in', 'time_out', 'late_tolerance',
+            ])->pluck('value', 'key');
+            return [
+                'timezone'       => $rows->get('timezone', 'Asia/Jakarta'),
+                'time_in'        => $rows->get('time_in', '07:00'),
+                'time_out'       => $rows->get('time_out', '15:00'),
+                'late_tolerance' => (int) $rows->get('late_tolerance', 15),
+            ];
+        });
+
+        $timezone      = $settings['timezone'];
+        $now           = Carbon::now($timezone);
+        $today         = Carbon::today($timezone);
+        $timeIn        = Carbon::createFromFormat('H:i', $settings['time_in'], $timezone);
+        $timeOut       = Carbon::createFromFormat('H:i', $settings['time_out'], $timezone);
+        $lateTolerance = $settings['late_tolerance'];
+
+        // ── Tentukan tipe (in/out) ────────────────────────────────────────────
         $type = $now->greaterThanOrEqualTo($timeOut) ? 'out' : 'in';
 
-        // Log for debugging
-        \Illuminate\Support\Facades\Log::info("Scan attempt", ['now' => $now->toTimeString(), 'type' => $type, 'timeOut' => $timeOut->toTimeString()]);
-
-        // Determine Status (present/late) only for 'in'
+        // ── Tentukan status (present/late) ────────────────────────────────────
         $status = 'present';
         if ($type === 'in' && $now->greaterThan($timeIn->copy()->addMinutes($lateTolerance))) {
             $status = 'late';
         }
 
-        // **ANTI-DUPLIKASI: Cek apakah sudah absen hari ini dengan tipe yang sama**
-        // Check for existing attendance today
-        $existingAttendance = Attendance::where('student_id', $student->id)
-            ->where('type', $type)
+        // ── Anti-duplikasi & cek logika masuk/pulang — 1 query saja ──────────
+        // Ambil absensi hari ini untuk siswa ini (maks 2 baris: in + out)
+        $todayAttendances = Attendance::where('student_id', $student->id)
             ->whereDate('scanned_at', $today)
-            ->first();
+            ->get(['id', 'type']);
 
-        if ($existingAttendance) {
-            // Sudah absen dengan tipe yang sama hari ini
-            $message = $type === 'in' ? 'Sudah absen pagi' : 'Sudah absen sore';
+        $alreadySameType = $todayAttendances->where('type', $type)->isNotEmpty();
+        if ($alreadySameType) {
             return response()->json([
-                'status' => 'duplicate',
-                'message' => $message,
-                'student' => $student->name,
-                'type' => $type,
-                'scanned_at' => $now->toTimeString()
-            ], 200); // Return 200 agar ESP32 tidak error
+                'status'     => 'duplicate',
+                'message'    => $type === 'in' ? 'Sudah absen pagi' : 'Sudah absen sore',
+                'student'    => $student->name,
+                'type'       => $type,
+                'scanned_at' => $now->toTimeString(),
+            ]);
         }
 
-        // **CEK LOGIKA MASUK/PULANG**
-        // Jika ada IN tapi belum jam pulang (13:00) → cegah
-        if ($type === 'out') {
-            $hasIN = Attendance::where('student_id', $student->id)
-                ->where('type', 'in')
-                ->whereDate('scanned_at', $today)
-                ->exists();
-            
-            if (!$hasIN) {
-                return response()->json([
-                    'status' => 'warning',
-                    'message' => 'Belum masuk hari ini',
-                    'student' => $student->name,
-                    'type' => $type,
-                    'scanned_at' => $now->toTimeString()
-                ], 200);
-            }
+        if ($type === 'out' && $todayAttendances->where('type', 'in')->isEmpty()) {
+            return response()->json([
+                'status'     => 'warning',
+                'message'    => 'Belum masuk hari ini',
+                'student'    => $student->name,
+                'type'       => $type,
+                'scanned_at' => $now->toTimeString(),
+            ]);
         }
 
-        // Handle optional photo upload from ESP32-CAM (Base64 or multipart/form-data)
-        $photoPath = null;
-        if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('attendances', 'public');
-        } elseif ($request->filled('photo_base64')) {
-            $imageParts = explode(";base64,", $request->photo_base64);
-            $imageTypeAux = explode("image/", $imageParts[0]);
-            $imageType = $imageTypeAux[1] ?? 'jpg';
-            $imageBase64 = base64_decode($imageParts[1] ?? $imageParts[0]);
-            
-            $fileName = 'attendances/' . uniqid() . '.' . $imageType;
-            \Illuminate\Support\Facades\Storage::disk('public')->put($fileName, $imageBase64);
-            $photoPath = $fileName;
-        }
+        // ── Simpan foto hanya jika perangkat adalah ESP32-CAM ─────────────────
+        $photoPath = $device->type === 'esp32_cam'
+            ? $this->storeIncomingPhoto($request, 'attendances')
+            : null;
 
-        $device->update(['last_seen_at' => now()]);
+        // Update last_seen_at device tanpa reload seluruh model
+        $device->timestamps = false;
+        $device->last_seen_at = now();
+        $device->save();
 
-        // ── Face Recognition ───────────────────────────────────────────────────
+        // ── Face Recognition (hanya jika diaktifkan & ada foto & ada referensi) ─
         if ($photoPath) {
             $faceService = app(FaceRecognitionService::class);
-            if ($faceService->shouldVerify($student->reference_photo_path)) {
-                $faceResult = $faceService->compare($photoPath, $student->reference_photo_path);
+            $refPhotos   = $student->getReferencePhotosList();
+
+            if ($faceService->shouldVerifyAny($refPhotos)) {
+                $faceResult = $faceService->compareAgainstSamples($photoPath, $refPhotos);
 
                 if (!$faceResult['match']) {
-                    // Hapus foto yang sudah di-upload agar tidak memakan storage
                     \Illuminate\Support\Facades\Storage::disk('public')->delete($photoPath);
-
                     return response()->json([
                         'status'     => 'face_mismatch',
                         'message'    => 'Wajah tidak cocok dengan data siswa',
@@ -138,7 +160,6 @@ class AttendanceController extends Controller
                 }
 
                 if ($faceResult['error']) {
-                    // Fallback: catat warning tapi tetap proses absensi
                     \Illuminate\Support\Facades\Log::warning('[FaceRecognition] Fallback aktif', [
                         'student' => $student->name,
                         'reason'  => $faceResult['error'],
@@ -146,37 +167,44 @@ class AttendanceController extends Controller
                 }
             }
         }
-        // ──────────────────────────────────────────────────────────────────────
 
+        // ── Catat absensi ─────────────────────────────────────────────────────
         $attendance = Attendance::create([
             'student_id' => $student->id,
-            'device_id' => $device->id,
-            'type' => $type,
-            'status' => $status,
-            'scanned_at' => $now, // $now sudah menggunakan $timezone dari perubahan sebelumnya
+            'device_id'  => $device->id,
+            'type'       => $type,
+            'status'     => $status,
+            'scanned_at' => $now,
             'photo_path' => $photoPath,
         ]);
 
-        $attendance->load('student'); // Ensure student relationship is loaded for broadcast
+        // Sudah punya $student & $device di memori — set relasi manual agar tidak query ulang
+        $attendance->setRelation('student', $student);
+        $attendance->setRelation('device', $device);
 
-        // Broadcast to WebSocket clients (React dashboard & public display)
+        // Invalidate dashboard & live feed caches immediately
+        \Illuminate\Support\Facades\Cache::forget('attendance_today_' . $now->format('Y-m-d'));
+        \Illuminate\Support\Facades\Cache::forget('dashboard_stats_overall');
+        \Illuminate\Support\Facades\Cache::increment('attendance_cache_version');
+
+        // ── Broadcast ke dashboard ────────────────────────────────────────────
         try {
             broadcast(new AttendanceScanned($attendance))->toOthers();
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::warning('Broadcasting AttendanceScanned failed', ['error' => $e->getMessage()]);
+            \Illuminate\Support\Facades\Log::warning('Broadcast AttendanceScanned gagal', ['error' => $e->getMessage()]);
         }
 
-        // Queue notification to parents via WhatsApp & Telegram
+        // ── Kirim notifikasi WA/Telegram ke orang tua (via queue) ────────────
         SendAttendanceNotification::dispatch($attendance);
 
         return response()->json([
-            'status' => 'success',
-            'message' => $type === 'in' ? 'Absen masuk berhasil' : 'Absen pulang berhasil',
-            'student' => $student->name,
-            'type' => $type,
+            'status'     => 'success',
+            'message'    => $type === 'in' ? 'Absen masuk berhasil' : 'Absen pulang berhasil',
+            'student'    => $student->name,
+            'type'       => $type,
             'scanned_at' => $now->toTimeString(),
-            'photo_url' => $attendance->photo_url
-        ], 200);
+            'photo_url'  => $attendance->photo_url,
+        ]);
     }
 
     /**
@@ -214,5 +242,24 @@ class AttendanceController extends Controller
         return response()->json([
             'rfid_uid' => $rfidUid
         ]);
+    }
+
+    private function storeIncomingPhoto(Request $request, string $directory): ?string
+    {
+        if ($request->hasFile('photo')) {
+            return $request->file('photo')->store($directory, 'public');
+        }
+
+        if ($request->filled('photo_base64')) {
+            $imageParts   = explode(';base64,', $request->photo_base64);
+            $imageTypeAux = explode('image/', $imageParts[0]);
+            $imageType    = $imageTypeAux[1] ?? 'jpg';
+            $imageBase64  = base64_decode($imageParts[1] ?? $imageParts[0]);
+            $fileName     = $directory . '/' . uniqid() . '.' . $imageType;
+            \Illuminate\Support\Facades\Storage::disk('public')->put($fileName, $imageBase64);
+            return $fileName;
+        }
+
+        return null;
     }
 }

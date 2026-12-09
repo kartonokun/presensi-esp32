@@ -16,11 +16,11 @@ class DeviceController extends Controller
     {
         $devices = Device::orderBy('created_at', 'desc')->get();
 
-        // Auto-offline: mark stale devices (last heartbeat > 2 minutes ago) without broadcasting
+        // Auto-offline: mark stale devices (no heartbeat in the last 75 seconds)
+        $cutoff = now()->subSeconds(75);
         $staleIds = $devices
             ->filter(fn($d) => $d->is_online
-                && $d->last_heartbeat_at
-                && $d->last_heartbeat_at->diffInMinutes(now()) > 2)
+                && (!$d->last_heartbeat_at || $d->last_heartbeat_at->lt($cutoff)))
             ->pluck('id');
 
         if ($staleIds->isNotEmpty()) {
@@ -139,8 +139,12 @@ class DeviceController extends Controller
             return response()->json(['status' => 'failed', 'message' => 'Device tidak aktif'], 403);
         }
 
-        // Always refresh heartbeat timestamp so auto-offline logic stays accurate
-        $device->update(['is_online' => true, 'last_heartbeat_at' => now()]);
+        // Always refresh heartbeat timestamp and local IP so auto-offline & live stream stay accurate
+        $device->update([
+            'is_online'         => true,
+            'last_heartbeat_at' => now(),
+            'ip_address'        => $request->input('ip_address') ?: $request->ip(),
+        ]);
 
         return response()->json([
             'status'  => 'success',

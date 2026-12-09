@@ -1,5 +1,30 @@
 /**
  * Sistem Presensi IoT ESP32 RFID, LED, Buzzer & LCD I2C
+ *
+ * ============================================================================
+ * PANDUAN PIN WIRING (ESP32 DevKit V1 / WROOM-32)
+ * ============================================================================
+ * 1. RFID MFRC522 (SPI):
+ *    - 3.3V      -> 3V3 (WAJIB 3.3V! Jangan ke VIN/5V)
+ *    - GND       -> GND
+ *    - SDA (SS)  -> GPIO 5  (D5)
+ *    - SCK       -> GPIO 18 (D18)
+ *    - MOSI      -> GPIO 23 (D23)
+ *    - MISO      -> GPIO 19 (D19)
+ *    - RST       -> GPIO 17 (TX2)
+ *    - IRQ       -> Kosongkan
+ *
+ * 2. LCD 16x2 I2C (Alamat 0x27):
+ *    - VCC       -> VIN (5V) atau 3V3
+ *    - GND       -> GND
+ *    - SDA       -> GPIO 21 (D21)
+ *    - SCL       -> GPIO 22 (D22)
+ *
+ * 3. LED & Buzzer:
+ *    - LED Hijau (+) -> GPIO 2  (D2)  via Resistor 220 Ohm -> GND
+ *    - LED Merah (+) -> GPIO 4  (D4)  via Resistor 220 Ohm -> GND
+ *    - Buzzer (+)    -> GPIO 15 (D15), Buzzer (-) -> GND
+ * ============================================================================
  */
 
 #include <HTTPClient.h>

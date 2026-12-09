@@ -24,7 +24,7 @@ class GeminiService
     public function generateRecommendation(array $data): string
     {
         // Cek apakah AI diaktifkan di setting
-        if (\App\Models\Setting::get('ai_enabled') === '0') {
+        if (\App\Models\Setting::get('ai_enabled') === '0' || \App\Models\Setting::get('ai_api_enabled', '1') === '0') {
             return "⚠️ Analisis AI sedang dinonaktifkan.";
         }
 
@@ -78,11 +78,11 @@ class GeminiService
 
                 $statusCode = $response->status();
                 Log::warning("Gemini {$model} gagal (HTTP {$statusCode})");
-                return null; // Force null to trigger fallback
+                continue; // Try next Gemini model before falling back to OpenRouter
 
             } catch (\Exception $e) {
                 Log::warning("Gemini {$model} exception: " . $e->getMessage());
-                return null; // Force null to trigger fallback
+                continue;
             }
         }
 
@@ -131,21 +131,21 @@ class GeminiService
 
     private function buildPrompt(array $data): string
     {
-        $prompt = "Anda adalah asisten AI khusus kesiswaan dan bimbingan konseling di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru berdasarkan data berikut:\n\n"
-            . "Total Siswa: " . ($data['total_students'] ?? 0) . "\n"
+        $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data berikut:\n\n"
+            . "Total Murid: " . ($data['total_students'] ?? 0) . "\n"
             . "Hadir Hari Ini: " . ($data['present_today'] ?? 0) . "\n"
             . "Terlambat Hari Ini: " . ($data['late_today'] ?? 0) . "\n"
             . "Rata-rata kehadiran: " . ($data['attendance_rate'] ?? 0) . "%\n"
-            . "Siswa kriteria kehadiran rendah (< 85%):\n";
-            
+            . "Murid kriteria kehadiran rendah (< 85%):\n";
+
         if (empty($data['students_at_risk'])) {
-            $prompt .= "- Tidak ada siswa berisiko tinggi saat ini.\n";
+            $prompt .= "- Tidak ada murid berisiko tinggi saat ini.\n";
         } else {
             foreach ($data['students_at_risk'] as $student) {
                 $prompt .= "- {$student['name']} (Kelas {$student['class_name']}): Kehadiran {$student['attendance_rate']}%, Terlambat {$student['late_count']} kali.\n";
             }
         }
 
-        return $prompt . "\nBerikan rekomendasi dengan format Markdown yang bersih dan rapi. Sebutkan nama siswa secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
+        return $prompt . "\nBerikan rekomendasi dengan format Markdown yang bersih dan rapi. Gunakan istilah 'Walikelas/Kesiswaan/BK' dan 'Murid' (jangan gunakan 'Siswa/Peserta Didik'). Sebutkan nama murid secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
     }
 }

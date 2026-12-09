@@ -143,9 +143,9 @@ export default function UsersPage() {
       </div>
 
       {/* Search Card */}
-      <div className="nb-card p-6">
+      <div className="nb-card p-4 sm:p-6">
         <div className="flex gap-4 items-end flex-wrap">
-          <div className="flex-1 min-w-[280px]">
+          <div className="flex-1 min-w-0 w-full">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Admin</label>
             <div className="relative">
               <input className="nb-input pl-4 h-[44px] w-full" placeholder="Cari berdasarkan nama atau email..." value={search} onChange={e => setSearch(e.target.value)} />
@@ -154,10 +154,46 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {/* Table Card */}
-      <div className="nb-card overflow-hidden">
+      {/* Mobile Cards (< md) */}
+      <div className="md:hidden space-y-3">
+        {filteredUsers.length > 0 ? (
+          filteredUsers.map((u) => (
+            <div key={u.id} className="nb-card p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-black text-sm text-[#0d0d0d] break-words">{u.name}</span>
+                    {u.id === currentUser.id && (
+                      <span className="nb-badge bg-green-200 border-green-700 text-green-800 text-[9px]">ANDA</span>
+                    )}
+                  </div>
+                  <div className="text-xs font-semibold text-gray-600 break-all mt-0.5">{u.email}</div>
+                </div>
+                <span className="nb-badge bg-blue-100 border-blue-600 text-blue-800 flex-shrink-0">Admin</span>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/10">
+                <button onClick={() => openEditModal(u)} className="nb-btn nb-btn-white nb-btn-xs">
+                  <Edit2 size={13} /> Edit
+                </button>
+                {u.id !== currentUser.id && (
+                  <button onClick={() => handleDelete(u.id)} className="nb-btn nb-btn-rose nb-btn-xs">
+                    <Trash2 size={13} /> Hapus
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="nb-card p-8 text-center text-sm font-bold text-gray-400">
+            Tidak ada data pengguna ditemukan.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Table (>= md) */}
+      <div className="nb-card overflow-hidden hidden md:block">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[600px]">
+          <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b-[2.5px] border-black bg-[#e5dfd6]">
                 <th className="p-4 text-xs font-black text-[#0d0d0d] uppercase tracking-wider w-16 text-center">No</th>
@@ -172,16 +208,18 @@ export default function UsersPage() {
                 filteredUsers.map((u, i) => (
                   <tr key={u.id} className="hover:bg-gray-50 transition-colors group">
                     <td className="p-4 text-sm font-bold text-gray-500 text-center">{i + 1}</td>
-                    <td className="p-4 text-sm font-bold text-[#0d0d0d] flex items-center gap-2">
-                      {u.id === currentUser.id && <span className="nb-badge bg-green-200 border-green-700 text-green-800 text-[9px]">ANDA</span>}
-                      {u.name}
+                    <td className="p-4 text-sm font-bold text-[#0d0d0d]">
+                      <div className="flex items-center gap-2">
+                        {u.id === currentUser.id && <span className="nb-badge bg-green-200 border-green-700 text-green-800 text-[9px]">ANDA</span>}
+                        <span>{u.name}</span>
+                      </div>
                     </td>
-                    <td className="p-4 text-sm font-semibold text-gray-600">{u.email}</td>
+                    <td className="p-4 text-sm font-semibold text-gray-600 break-all">{u.email}</td>
                     <td className="p-4 text-center">
                       <span className="nb-badge bg-blue-100 border-blue-600 text-blue-800">Admin</span>
                     </td>
                     <td className="p-4">
-                      <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-center gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <button onClick={() => openEditModal(u)} className="p-1.5 rounded bg-white border-[2px] border-black hover:bg-[#ffed4a] hover:-translate-y-0.5 hover:shadow-[2px_2px_0_#0d0d0d] transition-all text-black">
                           <Edit2 size={14} />
                         </button>

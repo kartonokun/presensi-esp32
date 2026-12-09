@@ -8,32 +8,100 @@ import DashboardPage from './pages/DashboardPage';
 import AttendancePage from './pages/AttendancePage';
 import StudentsPage from './pages/StudentsPage';
 import AiAnalyticsPage from './pages/AiAnalyticsPage';
+import ManualAttendancePage from './pages/ManualAttendancePage';
+import MessageLogsPage from './pages/MessageLogsPage';
+import StorageManagementPage from './pages/StorageManagementPage';
 import DevicesPage from './pages/DevicesPage';
 import SettingsPage from './pages/SettingsPage';
 import UsersPage from './pages/UsersPage';
 import ConfirmModal from './components/ConfirmModal';
-import { Loader2, LogOut } from 'lucide-react';
+import { Loader2, LogOut, Menu } from 'lucide-react';
 import DisplayPage from './pages/DisplayPage';
 
-function Topbar({ title }) {
-  const { user, logout } = useAuth();
+function Topbar({ onOpenSidebar }) {
+  const { logout } = useAuth();
   const [showConfirm, setShowConfirm] = React.useState(false);
+  const [now, setNow] = React.useState(() => new Date());
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
-    <header className="h-[60px] bg-white border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex items-center justify-between px-6">
-      <h1 className="text-base font-extrabold text-[#0d0d0d] tracking-tight">{title}</h1>
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-[#84cc16] border-[2px] border-black rounded-md shadow-[2px_2px_0_#000] text-xs font-bold text-[#0d0d0d]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#0d0d0d] animate-live-pulse" />
-          Server Online
-        </div>
+    <div className="flex flex-col md:flex-row items-stretch gap-3">
+      {/* Kotak Header Utama (Logo + Judul Besar Rata Tengah) */}
+      <header className="flex-1 min-w-0 lg:h-[92px] bg-white border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex items-center justify-between gap-3 px-4 sm:px-6 py-3 lg:py-0">
         <button
-          onClick={() => setShowConfirm(true)}
-          className="nb-btn nb-btn-white nb-btn-sm"
+          type="button"
+          onClick={onOpenSidebar}
+          className="flex lg:hidden items-center justify-center p-2 rounded-md bg-white border-[2.5px] border-black shadow-[3px_3px_0_#0d0d0d] flex-shrink-0 cursor-pointer"
+          aria-label="Buka menu"
         >
-          <LogOut size={14} />
-          Keluar
+          <Menu size={18} />
         </button>
+
+        <div className="flex-1 flex items-center justify-between gap-3 sm:gap-5 min-w-0">
+          {/* Pojok Kiri: Tut Wuri Handayani & Provinsi Banten */}
+          <div className="flex items-center gap-2.5 sm:gap-4 flex-shrink-0">
+            <img
+              src="/logo-tutwuri.png"
+              alt="Logo Tut Wuri Handayani"
+              className="h-14 sm:h-[72px] w-auto object-contain"
+            />
+            <img
+              src="/logo-banten.png"
+              alt="Logo Provinsi Banten"
+              className="h-14 sm:h-[72px] w-auto object-contain"
+            />
+          </div>
+
+          {/* Teks Judul Rata Tengah */}
+          <div className="flex-1 text-center leading-tight min-w-0 px-2">
+            <div className="text-base sm:text-xl lg:text-2xl font-black text-[#0d0d0d] tracking-tight">
+              SISTEM PRESENSI DIGITAL
+            </div>
+            <div className="text-sm sm:text-base lg:text-lg font-extrabold text-[#6d28d9] tracking-tight">
+              SMK NEGERI 3 PANDEGLANG
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-gray-600 tracking-wider">
+              PROVINSI BANTEN
+            </div>
+          </div>
+
+          {/* Pojok Kanan: SMK Negeri 3 Pandeglang */}
+          <img
+            src="/logo-smkn3.png"
+            alt="Logo SMK Negeri 3 Pandeglang"
+            className="h-14 sm:h-[72px] w-auto object-contain flex-shrink-0"
+          />
+        </div>
+      </header>
+
+      {/* Kotak Terpisah: Server Online, Keluar, Tanggal & Jam */}
+      <div className="lg:h-[92px] bg-white border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex flex-col items-center justify-center gap-2 px-4 py-2.5 flex-shrink-0">
+        <div className="grid grid-cols-2 gap-2.5 w-full">
+          <div className="h-[34px] flex items-center justify-center gap-2 px-3 bg-[#84cc16] border-[2px] border-black rounded-md shadow-[2px_2px_0_#000] text-xs font-extrabold text-[#0d0d0d] whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-[#0d0d0d] animate-live-pulse flex-shrink-0" />
+            Server Online
+          </div>
+          <button
+            onClick={() => setShowConfirm(true)}
+            className="nb-btn nb-btn-white !h-[34px] !py-0 !px-3 !text-xs justify-center whitespace-nowrap"
+          >
+            <LogOut size={14} />
+            <span>Keluar</span>
+          </button>
+        </div>
+        <div className="text-xs sm:text-[13px] font-extrabold text-[#0d0d0d] text-center whitespace-nowrap tracking-tight">
+          <span>
+            {now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+          </span>
+          <span className="mx-1.5 text-gray-400">•</span>
+          <span className="font-mono font-black text-[#6d28d9]">
+            Pukul {now.toLocaleTimeString('id-ID', { hour12: false, timeZone: 'Asia/Jakarta' }).replace(/\./g, ':')} WIB
+          </span>
+        </div>
       </div>
 
       <ConfirmModal
@@ -46,19 +114,21 @@ function Topbar({ title }) {
         cancelText="Batal"
         type="warning"
       />
-    </header>
+    </div>
   );
 }
 
 function Layout({ title, children }) {
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+
   return (
-    <div className="flex min-h-screen bg-[#f2ede4]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-      <Sidebar />
-      <div className="flex-1 ml-[272px] flex flex-col min-h-screen">
-        <div className="w-full max-w-[1400px] mx-auto px-6 lg:px-8 pt-4 sticky top-0 z-40">
-          <Topbar title={title} />
+    <div className="min-h-screen w-full bg-[#f2ede4] overflow-x-clip lg:pl-[272px]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="w-full min-w-0 flex flex-col min-h-screen">
+        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 bg-[#f2ede4]/95 backdrop-blur-xs sticky top-0 z-40">
+          <Topbar title={title} onOpenSidebar={() => setSidebarOpen(true)} />
         </div>
-        <div className="flex-1 px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto">
+        <div className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto min-w-0">
           {children}
         </div>
       </div>
@@ -113,7 +183,10 @@ function AppRoutes() {
       <Route path="/attendance" element={<ProtectedRoute title="Data Absensi"><AttendancePage /></ProtectedRoute>} />
       <Route path="/students" element={<ProtectedRoute title="Manajemen Siswa"><StudentsPage /></ProtectedRoute>} />
       <Route path="/ai-analytics" element={<ProtectedRoute title="Analitik AI"><AiAnalyticsPage /></ProtectedRoute>} />
+      <Route path="/manual-attendance" element={<ProtectedRoute title="Presensi Manual"><ManualAttendancePage /></ProtectedRoute>} />
+      <Route path="/message-logs" element={<ProtectedRoute title="Log Pengiriman Pesan"><MessageLogsPage /></ProtectedRoute>} />
       <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><DevicesPage /></ProtectedRoute>} />
+      <Route path="/storage" element={<ProtectedRoute title="Manajemen Storage"><StorageManagementPage /></ProtectedRoute>} />
       <Route path="/users" element={<ProtectedRoute title="Manajemen Pengguna"><UsersPage /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute title="Pengaturan"><SettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />

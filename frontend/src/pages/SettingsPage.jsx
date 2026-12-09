@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace } from 'lucide-react';
+import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace, PlugZap, CheckCircle2, XCircle } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import Skeleton from '../components/Skeleton';
@@ -24,6 +24,10 @@ export default function SettingsPage() {
   const [apiKeys, setApiKeys] = useState({});
   const [keyInputValues, setKeyInputValues] = useState({});
   const [visibleKeys, setVisibleKeys] = useState({}); // toggle visibility for passwords/keys
+  const [groupEnabled, setGroupEnabled] = useState({});
+  const [togglingGroup, setTogglingGroup] = useState(null);
+  const [testingGroup, setTestingGroup] = useState(null);
+  const [testResults, setTestResults] = useState({});
   const [loadingKeys, setLoadingKeys] = useState(true);
   const [savingKeys, setSavingKeys] = useState(false);
 
@@ -48,12 +52,18 @@ export default function SettingsPage() {
       const response = await api.get('/settings/api-keys');
       setApiKeys(response.data);
       
-      // Initialize inputs with masked values
+      // Initialize inputs with masked values & group ON/OFF states
       const initialInputs = {};
+      const initialEnabled = {};
       Object.keys(response.data).forEach(key => {
         initialInputs[key] = response.data[key].masked || '';
+        const grp = response.data[key].group;
+        if (grp && initialEnabled[grp] === undefined) {
+          initialEnabled[grp] = response.data[key].group_enabled ?? true;
+        }
       });
       setKeyInputValues(initialInputs);
+      setGroupEnabled(initialEnabled);
     } catch (error) {
       toast.error('Gagal memuat API keys');
     } finally {
@@ -100,6 +110,38 @@ export default function SettingsPage() {
 
   const toggleVisibility = (key) => {
     setVisibleKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleToggleGroup = async (group) => {
+    const nextEnabled = !(groupEnabled[group] ?? true);
+    setTogglingGroup(group);
+    try {
+      const res = await api.post('/settings/toggle-group', { group, enabled: nextEnabled });
+      setGroupEnabled(prev => ({ ...prev, [group]: nextEnabled }));
+      if (group === 'face') {
+        setKeyInputValues(prev => ({ ...prev, face_recognition_enabled: nextEnabled ? '1' : '0' }));
+      }
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Gagal mengubah status API Key.');
+    } finally {
+      setTogglingGroup(null);
+    }
+  };
+
+  const handleTestConnection = async (group) => {
+    setTestingGroup(group);
+    try {
+      const res = await api.post('/settings/test-connection', { group });
+      setTestResults(prev => ({ ...prev, [group]: { ok: true, message: res.data.message } }));
+      toast.success(res.data.message);
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Gagal menguji koneksi API.';
+      setTestResults(prev => ({ ...prev, [group]: { ok: false, message: msg } }));
+      toast.error(msg);
+    } finally {
+      setTestingGroup(null);
+    }
   };
 
   // Group API Keys for UI
@@ -300,17 +342,94 @@ export default function SettingsPage() {
             </div>
 
             {/* Loop through groups */}
-            {Object.entries(groupedKeys).map(([group, keys]) => (
+            {Object.entries(groupedKeys).map(([group, keys]) => {
+              const groupInfo = {
+                whatsapp: {
+                  title: '📱 WhatsApp Integrasi',
+                  desc: 'Digunakan untuk mengirim notifikasi kehadiran otomatis (tap RFID/IoT, Presensi Manual, dan Presensi Massal) ke WhatsApp orang tua/wali melalui Fonnte atau WhatsApp Official Cloud API.',
+                },
+                telegram: {
+                  title: '✈️ Telegram Bot',
+                  desc: 'Digunakan untuk mengirim notifikasi presensi murid ke Telegram orang tua/wali melalui Bot API (buat bot dan ambil token dari @BotFather).',
+                },
+                ai: {
+                  title: '🤖 Gemini AI',
+                  desc: 'Digunakan oleh menu Analitik AI untuk menganalisis tren kehadiran murid dan menyusun rekomendasi pembinaan untuk Walikelas/Kesiswaan/BK (dapatkan API key di aistudio.google.com).',
+                },
+                email: {
+                  title: '📧 Email Layanan',
+                  desc: 'Digunakan untuk pengiriman email notifikasi sistem dan laporan melalui server SMTP atau layanan Resend API.',
+                },
+                security: {
+                  title: '🛡️ Keamanan (CAPTCHA)',
+                  desc: 'Melindungi halaman login dari akses bot otomatis menggunakan Google reCAPTCHA atau Cloudflare Turnstile.',
+                },
+                face: {
+                  title: '👤 Face Recognition (Pengenalan Wajah)',
+                  desc: 'Memvalidasi kecocokan wajah murid pada foto dari ESP32-CAM menggunakan Face++ atau AWS Rekognition. Jika nonaktif, presensi RFID tetap berjalan dan foto tetap tersimpan sebagai bukti.',
+                },
+              }[group] || { title: group, desc: null };
+
+              const result = testResults[group];
+              const isEnabled = groupEnabled[group] ?? true;
+
+              return (
               <div key={group} className="space-y-4">
-                <h4 className="text-sm font-black uppercase tracking-wider text-[#0d0d0d] border-b-2 border-black pb-2">
-                  {group === 'whatsapp' ? '📱 WhatsApp Integrasi' :
-                   group === 'telegram' ? '✈️ Telegram Bot' :
-                   group === 'ai' ? '🤖 Gemini AI' :
-                   group === 'email' ? '📧 Email Layanan' : 
-                   group === 'security' ? '🛡️ Keamanan (CAPTCHA)' : 
-                   group === 'face' ? '👤 Face Recognition (Pengenalan Wajah)' : group}
-                </h4>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="border-b-2 border-black pb-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <h4 className="text-sm font-black uppercase tracking-wider text-[#0d0d0d]">
+                        {groupInfo.title}
+                      </h4>
+                      <span className={`px-2 py-0.5 rounded border border-black text-[10px] font-black uppercase ${
+                        isEnabled ? 'bg-[#84cc16] text-black' : 'bg-gray-200 text-gray-600'
+                      }`}>
+                        {isEnabled ? 'AKTIF (ON)' : 'NONAKTIF (OFF)'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleGroup(group)}
+                        disabled={togglingGroup === group}
+                        className={`nb-btn nb-btn-xs font-black whitespace-nowrap ${
+                          isEnabled
+                            ? 'bg-[#84cc16] hover:bg-lime-400 text-black'
+                            : 'bg-gray-200 hover:bg-gray-300 text-gray-700'
+                        }`}
+                        title="Klik untuk mengaktifkan / menonaktifkan integrasi API ini"
+                      >
+                        {togglingGroup === group ? <Loader2 size={13} className="animate-spin" /> : null}
+                        {isEnabled ? 'ON' : 'OFF'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleTestConnection(group)}
+                        disabled={testingGroup === group}
+                        className="nb-btn nb-btn-white nb-btn-xs font-extrabold hover:bg-[#ffed4a] whitespace-nowrap"
+                      >
+                        {testingGroup === group ? <Loader2 size={13} className="animate-spin" /> : <PlugZap size={13} />}
+                        {testingGroup === group ? 'Menguji...' : 'Tes Koneksi API'}
+                      </button>
+                    </div>
+                  </div>
+                  {groupInfo.desc && (
+                    <p className="text-xs font-semibold text-gray-600 leading-relaxed">
+                      <span className="font-black text-[#6d28d9]">Keterangan Integrasi:</span> {groupInfo.desc}
+                    </p>
+                  )}
+                  {result && (
+                    <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-bold ${
+                      result.ok
+                        ? 'bg-green-100 border-green-700 text-green-900'
+                        : 'bg-rose-100 border-rose-700 text-rose-900'
+                    }`}>
+                      {result.ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                      <span>{result.message}</span>
+                    </div>
+                  )}
+                </div>
+                <div className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-opacity ${isEnabled ? 'opacity-100' : 'opacity-50'}`}>
                   {keys.map((item) => {
                     // Logic to hide/show fields based on selected provider
                     if (item.group === 'whatsapp' && item.key !== 'wa_provider') {
@@ -394,7 +513,8 @@ export default function SettingsPage() {
                   })}
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             <div className="pt-6 border-t-[2.5px] border-black flex justify-end">
               <button 

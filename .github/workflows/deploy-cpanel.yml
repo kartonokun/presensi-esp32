@@ -1,0 +1,111 @@
+name: Fast ZIP Deploy to cPanel (presensi.smkn3pandeglang.kartono.my.id)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, pdo_sqlite, gd, zip, curl
+          tools: composer:v2
+
+      - name: Setup Node.js 22 (build frontend in CI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run Backend Tests
+        working-directory: backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          composer install --prefer-dist --no-progress --no-interaction
+          php artisan test
+
+      - name: Prepare Production Backend
+        working-directory: backend
+        run: |
+          rm -f .env
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction
+
+      - name: Build Frontend (Vite static bundle)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Merge Frontend dist into backend/public & Create deploy.zip
+        run: |
+          cp -r frontend/dist/* backend/public/
+          cd backend
+          zip -rq ../deploy.zip . \
+            -x ".env" \
+            -x ".git*" \
+            -x "tests/*" \
+            -x "storage/logs/*.log" \
+            -x "storage/app/public/*" \
+            -x "storage/framework/cache/*" \
+            -x "storage/framework/sessions/*" \
+            -x "storage/framework/views/*"
+          ls -lh ../deploy.zip
+
+      - name: Upload deploy.zip as GitHub Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-deploy-zip
+          path: deploy.zip
+          retention-days: 7
+
+      # Opsi 1 (Tercepat & Otomatis Penuh): Deploy & Extract via SSH jika CPANEL_SSH_HOST diisi
+      - name: Upload deploy.zip to cPanel via SCP (SSH)
+        if: ${{ secrets.CPANEL_SSH_HOST != '' }}
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USER }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          password: ${{ secrets.CPANEL_SSH_PASSWORD }}
+          port: ${{ secrets.CPANEL_SSH_PORT || 22 }}
+          source: "deploy.zip"
+          target: ${{ secrets.CPANEL_SERVER_DIR }}
+
+      - name: Extract deploy.zip & Run Artisan on cPanel via SSH
+        if: ${{ secrets.CPANEL_SSH_HOST != '' }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.CPANEL_SSH_HOST }}
+          username: ${{ secrets.CPANEL_SSH_USER }}
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          password: ${{ secrets.CPANEL_SSH_PASSWORD }}
+          port: ${{ secrets.CPANEL_SSH_PORT || 22 }}
+          script: |
+            cd ${{ secrets.CPANEL_SERVER_DIR }}
+            unzip -oq deploy.zip
+            rm -f deploy.zip
+            mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache
+            php artisan migrate --force
+            php artisan storage:link || true
+            php artisan config:cache
+            php artisan route:cache
+
+      # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip saja via FTPS (jauh lebih cepat dari ribuan file)
+      - name: Upload deploy.zip via FTPS (Fallback without SSH)
+        if: ${{ secrets.CPANEL_SSH_HOST == '' && secrets.CPANEL_FTP_SERVER != '' }}
+        run: |
+          curl --ssl-reqd -k -T deploy.zip \
+            "ftp://${{ secrets.CPANEL_FTP_SERVER }}${{ secrets.CPANEL_SERVER_DIR }}/deploy.zip" \
+            --user "${{ secrets.CPANEL_FTP_USERNAME }}:${{ secrets.CPANEL_FTP_PASSWORD }}"

@@ -1,15 +1,22 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine, ScanFace, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine, ScanFace, CheckCircle2, GraduationCap, ArrowUpDown, FileText, FileSpreadsheet } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import api from '../lib/api';
 import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
+import FaceEnrollModal from '../components/FaceEnrollModal';
 import Skeleton from '../components/Skeleton';
 
 export default function StudentsPage() {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('name_asc');
+  const [grade, setGrade] = useState('all');
+  const [studentClass, setStudentClass] = useState('all');
+  const [classOptions, setClassOptions] = useState([]);
   const { addToast } = useToast();
 
   // Device selector for RFID scan registration
@@ -49,24 +56,39 @@ export default function StudentsPage() {
   });
 
   // Enroll Face Modal state
-  const [enrollModal, setEnrollModal] = useState({
+  const [enrollStudent, setEnrollStudent] = useState(null);
+
+  // Kenaikan Kelas Modal state
+  const [promoteModal, setPromoteModal] = useState({
     isOpen: false,
-    student: null,
-    file: null,
-    preview: null,
-    enrolling: false,
-    deleting: false,
+    loading: false,
+    promoting: false,
+    counts: { x_to_xi: 0, xi_to_xii: 0, xii_to_graduated: 0 },
+    selectedGrades: { X: true, XI: true, XII: true },
   });
+
+  const filteredClassOptions = useMemo(() => {
+    if (grade === 'all') return classOptions;
+    const g = grade.toUpperCase();
+    return classOptions.filter((cls) => {
+      const upper = String(cls).toUpperCase().trim();
+      if (g === 'LULUS') return upper === 'LULUS';
+      return upper === g || upper.startsWith(`${g}-`) || upper.startsWith(`${g} `) || upper.startsWith(`${g}/`);
+    });
+  }, [classOptions, grade]);
 
   const fetchStudents = () => {
     setLoading(true);
-    api.get('/students', { params: { search } })
-      .then(res => setStudents(res.data.data ?? []))
+    api.get('/students', { params: { search, sort, grade, class_name: studentClass } })
+      .then(res => {
+        setStudents(res.data.data ?? []);
+        if (Array.isArray(res.data.classes)) setClassOptions(res.data.classes);
+      })
       .catch(() => setStudents([]))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchStudents(); }, []);
+  useEffect(() => { fetchStudents(); }, [sort, grade, studentClass]);
 
   // Fetch active devices when modal opens
   useEffect(() => {
@@ -81,11 +103,19 @@ export default function StudentsPage() {
     scanDeviceIdRef.current = '';
   }, [formModal.isOpen]);
 
-  // Keep ref in sync with state (ref is used inside WebSocket closure)
+  // Keep ref in sync with state & activate register-card mode on backend
   useEffect(() => {
     scanDeviceIdRef.current = scanDeviceId;
     setWaitingForScan(scanDeviceId !== '');
-  }, [scanDeviceId]);
+    if (!formModal.isOpen || !scanDeviceId) return;
+
+    const activateScanMode = () => {
+      api.post('/students/register-card-request', { device_id: scanDeviceId }).catch(() => {});
+    };
+    activateScanMode();
+    const keepAlive = setInterval(activateScanMode, 45000);
+    return () => clearInterval(keepAlive);
+  }, [formModal.isOpen, scanDeviceId]);
 
   // Polling for latest scanned RFID card UID
   useEffect(() => {
@@ -114,7 +144,7 @@ export default function StudentsPage() {
       } catch (e) {
         // Silent failure
       }
-    }, 2000);
+    }, 1500);
 
     return () => clearInterval(interval);
   }, [formModal.isOpen]);
@@ -200,55 +230,83 @@ export default function StudentsPage() {
   };
 
   // Face Enroll actions
-  const openEnrollModal = (student) => {
-    setEnrollModal({ isOpen: true, student, file: null, preview: null, enrolling: false, deleting: false });
-  };
+  const openEnrollModal = (student) => setEnrollStudent(student);
 
-  const handleEnrollFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setEnrollModal(prev => ({ ...prev, file, preview: URL.createObjectURL(file) }));
-  };
-
-  const handleEnrollSubmit = async (e) => {
-    e.preventDefault();
-    if (!enrollModal.file) return;
-    setEnrollModal(prev => ({ ...prev, enrolling: true }));
-    const fd = new FormData();
-    fd.append('photo', enrollModal.file);
+  const handleExportStudents = async (fmt) => {
     try {
-      await api.post(`/students/${enrollModal.student.id}/enroll-face`, fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      if (fmt === 'xlsx') {
+        const res = await api.get('/students/export', {
+          params: { search, grade, class_name: studentClass, sort, format: 'xlsx' },
+          responseType: 'blob',
+        });
+        const blob = new Blob([res.data], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'data_siswa.xlsx');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        return;
+      }
+
+      const res = await api.get('/students/export', {
+        params: { search, grade, class_name: studentClass, sort, format: 'json' },
       });
-      addToast({ type: 'success', title: 'Berhasil', message: `Foto wajah ${enrollModal.student.name} berhasil disimpan` });
-      setEnrollModal(prev => ({ ...prev, isOpen: false }));
-      fetchStudents();
-    } catch (err) {
-      const msg = err.response?.data?.message || 'Gagal menyimpan foto wajah';
-      addToast({ type: 'error', title: 'Gagal', message: msg });
-    } finally {
-      setEnrollModal(prev => ({ ...prev, enrolling: false }));
-    }
-  };
+      const list = Array.isArray(res.data) ? res.data : students;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      doc.setFontSize(14);
+      doc.text('Daftar Data Siswa', 14, 14);
+      doc.setFontSize(9);
+      const classFilterLabel = studentClass !== 'all' ? studentClass : (grade === 'all' ? 'Semua' : grade);
+      doc.text(`Filter Kelas: ${classFilterLabel} | Total: ${list.length} siswa | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 20);
 
-  const handleDeleteEnrolledFace = async () => {
-    setEnrollModal(prev => ({ ...prev, deleting: true }));
-    try {
-      await api.delete(`/students/${enrollModal.student.id}/enroll-face`);
-      addToast({ type: 'success', title: 'Berhasil', message: 'Foto referensi wajah dihapus' });
-      setEnrollModal(prev => ({ ...prev, isOpen: false }));
-      fetchStudents();
+      autoTable(doc, {
+        startY: 25,
+        head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua', 'Sampel Wajah']],
+        body: list.map((s, i) => {
+          const poseCount = ['front', 'left', 'right'].filter(k => Boolean(s.reference_photos?.[k])).length
+            || (s.reference_photo_path ? 1 : 0);
+          return [
+            i + 1,
+            s.name,
+            s.nisn,
+            s.class_name,
+            s.rfid_uid || '-',
+            s.parent_whatsapp || '-',
+            `${poseCount}/3`,
+          ];
+        }),
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [109, 40, 217] },
+      });
+      doc.save('data_siswa.pdf');
     } catch {
-      addToast({ type: 'error', title: 'Gagal', message: 'Gagal menghapus foto referensi' });
-    } finally {
-      setEnrollModal(prev => ({ ...prev, deleting: false }));
+      addToast({ type: 'error', title: 'Gagal', message: 'Gagal mengunduh data siswa.' });
     }
   };
 
-  // CSV Import actions
-  const downloadTemplate = () => {
-    const baseURL = api.defaults.baseURL || 'http://localhost:8000/api';
-    window.open(`${baseURL}/students/template/download`, '_blank');
+  // Excel / CSV Import actions
+  const downloadTemplate = async () => {
+    try {
+      const res = await api.get('/students/template/download', { responseType: 'blob' });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'template_siswa.xlsx');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      addToast({ type: 'error', title: 'Gagal', message: 'Gagal mengunduh template Excel.' });
+    }
   };
 
   const handleCsvImport = async (e) => {
@@ -272,10 +330,52 @@ export default function StudentsPage() {
       }
       fetchStudents();
     } catch (err) {
-      const msg = err.response?.data?.message || 'Gagal mengimpor file CSV.';
+      const msg = err.response?.data?.message || 'Gagal mengimpor file Excel.';
       addToast({ type: 'error', title: 'Gagal', message: msg });
     } finally {
       setImportModal(prev => ({ ...prev, importing: false }));
+    }
+  };
+
+  const openPromoteModal = async () => {
+    setPromoteModal({
+      isOpen: true,
+      loading: true,
+      promoting: false,
+      counts: { x_to_xi: 0, xi_to_xii: 0, xii_to_graduated: 0 },
+      selectedGrades: { X: true, XI: true, XII: true },
+    });
+    try {
+      const res = await api.get('/students/promote/preview');
+      setPromoteModal(prev => ({
+        ...prev,
+        loading: false,
+        counts: res.data,
+        selectedGrades: {
+          X: (res.data.x_to_xi ?? 0) > 0,
+          XI: (res.data.xi_to_xii ?? 0) > 0,
+          XII: (res.data.xii_to_graduated ?? 0) > 0,
+        },
+      }));
+    } catch {
+      setPromoteModal(prev => ({ ...prev, loading: false }));
+      addToast({ type: 'error', title: 'Gagal', message: 'Gagal memuat ringkasan kenaikan kelas.' });
+    }
+  };
+
+  const handlePromoteConfirm = async () => {
+    const grades = Object.keys(promoteModal.selectedGrades).filter(g => promoteModal.selectedGrades[g]);
+    if (grades.length === 0) return;
+
+    setPromoteModal(prev => ({ ...prev, promoting: true }));
+    try {
+      const res = await api.post('/students/promote', { grades });
+      addToast({ type: 'success', title: 'Kenaikan Kelas Berhasil', message: res.data.message });
+      setPromoteModal(prev => ({ ...prev, isOpen: false, promoting: false }));
+      fetchStudents();
+    } catch (err) {
+      addToast({ type: 'error', title: 'Gagal', message: err.response?.data?.message || 'Gagal menaikkan kelas.' });
+      setPromoteModal(prev => ({ ...prev, promoting: false }));
     }
   };
 
@@ -288,19 +388,25 @@ export default function StudentsPage() {
           <p className="text-sm font-semibold text-gray-500 mt-0.5">Kelola data siswa, RFID UID, dan informasi orang tua</p>
         </div>
 
-        <div className="flex gap-3 text-sm">
+        <div className="flex flex-wrap gap-3 text-sm">
+          <button
+            onClick={openPromoteModal}
+            className="nb-btn border-2 border-black bg-[#84cc16] hover:bg-lime-400 text-black flex items-center gap-2 px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] active:translate-y-0.5 active:shadow-[1px_1px_0_#0d0d0d]"
+          >
+            <GraduationCap size={16} /> Naikkan Kelas
+          </button>
           <button
             onClick={downloadTemplate}
             className="nb-btn border-2 border-black bg-white hover:bg-gray-100 text-black flex items-center gap-2 px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] active:translate-y-0.5 active:shadow-[1px_1px_0_#0d0d0d]"
           >
-            <Download size={15} /> Unduh Template CSV
+            <Download size={15} /> Unduh Template Excel
           </button>
 
           <button
             onClick={() => setImportModal({ isOpen: true, file: null, importing: false, failedRows: [] })}
             className="nb-btn border-2 border-black bg-[#ffed4a] hover:bg-[#ffe70f] text-black flex items-center gap-2 px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] active:translate-y-0.5 active:shadow-[1px_1px_0_#0d0d0d]"
           >
-            <Upload size={15} /> Import CSV
+            <Upload size={15} /> Import Excel
           </button>
 
           <button
@@ -329,15 +435,76 @@ export default function StudentsPage() {
 
       {/* Table Card */}
       <div className="nb-card overflow-hidden">
-        <div className="px-6 py-5 border-b-[2.5px] border-black flex justify-between items-center bg-[#faf6ef]">
+        <div className="px-6 py-5 border-b-[2.5px] border-black flex flex-col md:flex-row md:justify-between md:items-center gap-4 bg-[#faf6ef]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-[#6d28d9] border-[2px] border-black shadow-[2px_2px_0_#000] rounded-md flex items-center justify-center">
               <Users size={16} className="text-white" />
             </div>
             <div>
               <div className="text-base font-extrabold text-[#0d0d0d]">Daftar Siswa</div>
-              <div className="text-xs font-bold text-gray-500">{students.length} siswa terdaftar</div>
+              <div className="text-xs font-bold text-gray-500">{students.length} siswa ditampilkan</div>
             </div>
+          </div>
+
+          {/* Filter Tingkat, Pilih Kelas & Urutan A-Z / Z-A */}
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-3">
+            <select
+              value={grade}
+              onChange={(e) => { setGrade(e.target.value); setStudentClass('all'); }}
+              className="w-full sm:w-auto min-w-[155px] h-10 px-3 border-[2.5px] border-black rounded-lg text-xs font-bold bg-white text-[#0d0d0d] shadow-[2px_2px_0_#0d0d0d] focus:outline-none cursor-pointer"
+              aria-label="Filter Tingkat Kelas"
+            >
+              <option value="all">Semua Tingkat</option>
+              <option value="X">Kelas X</option>
+              <option value="XI">Kelas XI</option>
+              <option value="XII">Kelas XII</option>
+              <option value="LULUS">LULUS</option>
+            </select>
+
+            <select
+              value={studentClass}
+              onChange={(e) => setStudentClass(e.target.value)}
+              className="w-full sm:w-auto min-w-[155px] h-10 px-3 border-[2.5px] border-black rounded-lg text-xs font-bold bg-white text-[#0d0d0d] shadow-[2px_2px_0_#0d0d0d] focus:outline-none cursor-pointer"
+              aria-label="Pilih Kelas Siswa"
+            >
+              <option value="all">Semua Kelas</option>
+              {filteredClassOptions.map(cls => (
+                <option key={cls} value={cls}>{cls}</option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <ArrowUpDown size={15} className="text-[#0d0d0d] flex-shrink-0" />
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="w-full sm:w-auto min-w-[175px] h-10 px-3 border-[2.5px] border-black rounded-lg text-xs font-bold bg-white text-[#0d0d0d] shadow-[2px_2px_0_#0d0d0d] focus:outline-none cursor-pointer"
+                aria-label="Urutkan Data Siswa"
+              >
+                <option value="name_asc">Nama: A → Z</option>
+                <option value="name_desc">Nama: Z → A</option>
+                <option value="class_asc">Kelas: A → Z</option>
+                <option value="class_desc">Kelas: Z → A</option>
+                <option value="newest">Terbaru Ditambahkan</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleExportStudents('pdf')}
+              className="nb-btn nb-btn-rose nb-btn-xs h-10 px-3"
+              title="Unduh Data Siswa (PDF)"
+            >
+              <FileText size={14} /> PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportStudents('xlsx')}
+              className="nb-btn nb-btn-yellow nb-btn-xs h-10 px-3"
+              title="Unduh Data Siswa (Excel)"
+            >
+              <FileSpreadsheet size={14} /> Excel
+            </button>
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -345,9 +512,21 @@ export default function StudentsPage() {
             <thead>
               <tr>
                 <th className="w-14 text-center">#</th>
-                <th>Nama Siswa</th>
+                <th
+                  onClick={() => setSort(prev => prev === 'name_asc' ? 'name_desc' : 'name_asc')}
+                  className="cursor-pointer select-none hover:underline"
+                  title="Klik untuk urutkan A-Z / Z-A"
+                >
+                  Nama Siswa {sort === 'name_asc' ? '↑' : sort === 'name_desc' ? '↓' : ''}
+                </th>
                 <th>NISN</th>
-                <th>Kelas</th>
+                <th
+                  onClick={() => setSort(prev => prev === 'class_asc' ? 'class_desc' : 'class_asc')}
+                  className="cursor-pointer select-none hover:underline"
+                  title="Klik untuk urutkan Kelas A-Z / Z-A"
+                >
+                  Kelas {sort === 'class_asc' ? '↑' : sort === 'class_desc' ? '↓' : ''}
+                </th>
                 <th>RFID UID</th>
                 <th>No. WA Orang Tua</th>
                 <th className="w-20 text-center">Wajah</th>
@@ -394,15 +573,31 @@ export default function StudentsPage() {
                       {s.parent_whatsapp ?? '-'}
                     </div>
                   </td>
+                  <td className="text-center">
+                    {(() => {
+                      const count = s.reference_photos
+                        ? Object.values(s.reference_photos).filter(Boolean).length
+                        : (s.reference_photo_path ? 1 : 0);
+                      return (
+                        <button
+                          onClick={() => openEnrollModal(s)}
+                          className={`nb-btn nb-btn-xs mx-auto ${
+                            count === 3
+                              ? 'bg-[#84cc16] text-black'
+                              : count > 0
+                                ? 'bg-[#facc15] text-black'
+                                : 'nb-btn-white'
+                          }`}
+                          title={count > 0 ? `${count}/3 sampel wajah terdaftar — klik untuk kelola` : 'Daftarkan wajah (3 sampel)'}
+                        >
+                          {count === 3 ? <CheckCircle2 size={12} /> : <ScanFace size={12} />}
+                          <span>{count}/3</span>
+                        </button>
+                      );
+                    })()}
+                  </td>
                   <td>
                     <div className="flex gap-2 justify-center">
-                      <button
-                        onClick={() => openEnrollModal(s)}
-                        className={`nb-btn nb-btn-icon-sm ${s.reference_photo_path ? 'bg-green-100 border-green-500 text-green-700' : 'nb-btn-white'}`}
-                        title={s.reference_photo_path ? 'Wajah terdaftar — klik untuk ubah' : 'Enroll wajah'}
-                      >
-                        {s.reference_photo_path ? <CheckCircle2 size={13} /> : <ScanFace size={13} />}
-                      </button>
                       <button onClick={() => openEditModal(s)} className="nb-btn nb-btn-white nb-btn-icon-sm" title="Edit"><Edit2 size={13} /></button>
                       <button className="nb-btn nb-btn-rose nb-btn-icon-sm" title="Hapus" onClick={() => openDeleteModal(s.id, s.name)}><Trash2 size={13} /></button>
                     </div>
@@ -562,7 +757,7 @@ export default function StudentsPage() {
 
           <div className="bg-[#f2ede4] w-full max-w-lg border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]">
             <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white flex-shrink-0">
-              <h3 className="text-xl font-black text-[#0d0d0d]">Import Siswa dari CSV</h3>
+              <h3 className="text-xl font-black text-[#0d0d0d]">Import Siswa dari Excel</h3>
               <button
                 disabled={importModal.importing}
                 onClick={() => setImportModal(prev => ({ ...prev, isOpen: false }))}
@@ -574,14 +769,14 @@ export default function StudentsPage() {
 
             <form onSubmit={handleCsvImport} className="p-6 flex-1 overflow-y-auto space-y-5 flex flex-col">
               <div className="p-4 bg-[#ffe70f]/20 border-[2px] border-black rounded-xl text-xs font-bold text-gray-700 leading-relaxed">
-                💡 **Petunjuk:** Unduh template terlebih dahulu, isi dengan data siswa, pastikan kolom NISN tidak duplikat di database, lalu unggah kembali. Kolom RFID & No WA bersifat opsional.
+                💡 <strong>Petunjuk:</strong> Unduh template Excel (<code>.xlsx</code>) terlebih dahulu, isi data siswa, lalu unggah kembali. Jika <strong>NISN</strong> sudah terdaftar, data siswa lama akan otomatis diperbarui/ditimpa. Kolom RFID &amp; No WA bersifat opsional.
               </div>
 
               <div className="space-y-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 block">Pilih Berkas CSV</label>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600 block">Pilih Berkas Excel (.xlsx / .csv)</label>
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                   disabled={importModal.importing}
                   onChange={(e) => setImportModal(prev => ({ ...prev, file: e.target.files[0] }))}
                   className="w-full text-sm font-bold file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-2 file:border-black file:text-xs file:font-black file:bg-white file:hover:bg-gray-50 file:cursor-pointer"
@@ -638,93 +833,108 @@ export default function StudentsPage() {
         type="danger"
       />
 
-      {/* Face Enroll Modal */}
-      {enrollModal.isOpen && (
+      {/* Kenaikan Kelas Modal */}
+      {promoteModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="fixed inset-0" onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} />
-          <div className="bg-[#f2ede4] w-full max-w-md border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
-            {/* Header */}
+          <div className="fixed inset-0" onClick={() => !promoteModal.promoting && setPromoteModal(prev => ({ ...prev, isOpen: false }))} />
+
+          <div className="bg-[#f2ede4] w-full max-w-md border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10">
             <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white">
-              <div>
-                <h3 className="text-xl font-black text-[#0d0d0d] flex items-center gap-2">
-                  <ScanFace size={22} className="text-violet-600" />
-                  Enroll Wajah Siswa
-                </h3>
-                <p className="text-xs font-bold text-gray-500 mt-0.5">{enrollModal.student?.name}</p>
+              <div className="flex items-center gap-2.5">
+                <GraduationCap size={22} className="text-[#6d28d9]" />
+                <h3 className="text-xl font-black text-[#0d0d0d]">Kenaikan Kelas Otomatis</h3>
               </div>
-              <button onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} className="nb-btn nb-btn-white nb-btn-icon-sm"><X size={16} /></button>
+              <button
+                disabled={promoteModal.promoting}
+                onClick={() => setPromoteModal(prev => ({ ...prev, isOpen: false }))}
+                className="w-8 h-8 flex items-center justify-center border-2 border-transparent hover:border-black hover:bg-gray-100 rounded-md"
+              >
+                <X size={20} />
+              </button>
             </div>
 
-            <form onSubmit={handleEnrollSubmit} className="p-6 space-y-5">
-              {/* Current photo if exists */}
-              {enrollModal.student?.reference_photo_path && !enrollModal.preview && (
-                <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-green-700">Foto Referensi Tersimpan</p>
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={`${(import.meta.env.VITE_API_URL || 'http://localhost:8000').replace('/api', '')}/storage/${enrollModal.student.reference_photo_path}`}
-                      alt="Referensi wajah"
-                      className="w-20 h-20 object-cover border-[3px] border-black rounded-lg shadow-[3px_3px_0_#000]"
-                    />
-                    <div className="flex-1">
-                      <p className="text-xs font-bold text-gray-600 mb-2">Upload foto baru untuk mengganti, atau</p>
-                      <button
-                        type="button"
-                        onClick={handleDeleteEnrolledFace}
-                        disabled={enrollModal.deleting}
-                        className="nb-btn nb-btn-rose text-xs px-3 py-1.5 flex items-center gap-1.5"
+            <div className="p-6 space-y-4">
+              <p className="text-xs font-bold text-gray-600 leading-relaxed">
+                Centang tingkat kelas yang ingin dinaikkan untuk pergantian semester/tahun ajaran:
+              </p>
+
+              {promoteModal.loading ? (
+                <div className="py-6 flex items-center justify-center gap-2 text-sm font-bold text-gray-500">
+                  <Loader2 size={18} className="animate-spin" /> Menghitung data siswa...
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {[
+                    { key: 'X', label: 'Kelas X → XI', count: promoteModal.counts.x_to_xi, badge: 'bg-[#facc15] text-black' },
+                    { key: 'XI', label: 'Kelas XI → XII', count: promoteModal.counts.xi_to_xii, badge: 'bg-[#84cc16] text-black' },
+                    { key: 'XII', label: 'Kelas XII → LULUS', count: promoteModal.counts.xii_to_graduated, badge: 'bg-[#6d28d9] text-white' },
+                  ].map((item) => {
+                    const checked = promoteModal.selectedGrades[item.key];
+                    return (
+                      <label
+                        key={item.key}
+                        className={`flex items-center justify-between border-2 border-black rounded-lg px-4 py-2.5 cursor-pointer transition-colors ${
+                          checked ? 'bg-white shadow-[2px_2px_0_#0d0d0d]' : 'bg-gray-100 opacity-70'
+                        }`}
                       >
-                        {enrollModal.deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                        Hapus Foto
-                      </button>
-                    </div>
-                  </div>
+                        <span className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={promoteModal.promoting}
+                            onChange={(e) => setPromoteModal(prev => ({
+                              ...prev,
+                              selectedGrades: { ...prev.selectedGrades, [item.key]: e.target.checked }
+                            }))}
+                            className="w-4 h-4 accent-[#6d28d9] cursor-pointer"
+                          />
+                          <span className="text-sm font-black text-[#0d0d0d]">{item.label}</span>
+                        </span>
+                        <span className={`nb-badge border-black ${item.badge}`}>{item.count} siswa</span>
+                      </label>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* Preview new photo */}
-              {enrollModal.preview && (
-                <div className="space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider">Preview Foto Baru</p>
-                  <img
-                    src={enrollModal.preview}
-                    alt="Preview"
-                    className="w-32 h-32 object-cover border-[3px] border-black rounded-lg shadow-[3px_3px_0_#000] mx-auto"
-                  />
-                </div>
-              )}
-
-              {/* File input */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider">
-                  {enrollModal.student?.reference_photo_path ? 'Upload Foto Baru (Opsional)' : 'Upload Foto Wajah *'}
-                </label>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/jpg"
-                  onChange={handleEnrollFileChange}
-                  className="nb-input w-full text-sm py-2 cursor-pointer file:nb-btn file:nb-btn-white file:text-xs file:mr-3 file:py-1 file:px-3"
-                />
-                <p className="text-[11px] text-gray-500 font-bold">Format: JPG/PNG, maks 5MB. Gunakan foto wajah tampak depan yang jelas.</p>
-              </div>
-
-              <div className="pt-4 border-t-2 border-black flex gap-3 justify-end">
-                <button type="button" onClick={() => setEnrollModal(prev => ({ ...prev, isOpen: false }))} className="nb-btn nb-btn-white">
+              <div className="pt-4 border-t-[2.5px] border-black flex justify-end gap-3">
+                <button
+                  type="button"
+                  disabled={promoteModal.promoting}
+                  onClick={() => setPromoteModal(prev => ({ ...prev, isOpen: false }))}
+                  className="nb-btn border-2 border-black bg-white hover:bg-gray-100 text-black text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d]"
+                >
                   Batal
                 </button>
                 <button
-                  type="submit"
-                  disabled={enrollModal.enrolling || !enrollModal.file}
-                  className="nb-btn nb-btn-primary flex items-center gap-2 disabled:opacity-50"
+                  type="button"
+                  disabled={
+                    promoteModal.loading ||
+                    promoteModal.promoting ||
+                    (
+                      (promoteModal.selectedGrades.X ? promoteModal.counts.x_to_xi : 0) +
+                      (promoteModal.selectedGrades.XI ? promoteModal.counts.xi_to_xii : 0) +
+                      (promoteModal.selectedGrades.XII ? promoteModal.counts.xii_to_graduated : 0)
+                    ) === 0
+                  }
+                  onClick={handlePromoteConfirm}
+                  className="nb-btn nb-btn-primary text-sm px-4 py-2 font-black shadow-[3px_3px_0_#0d0d0d] flex items-center gap-2 disabled:opacity-50"
                 >
-                  {enrollModal.enrolling ? <Loader2 size={16} className="animate-spin" /> : <ScanFace size={16} />}
-                  Simpan Wajah
+                  {promoteModal.promoting ? <><Loader2 size={16} className="animate-spin" /> Memproses...</> : 'Ya, Naikkan Kelas'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Face Enroll Modal (3-Stage Interactive) */}
+      <FaceEnrollModal
+        isOpen={Boolean(enrollStudent)}
+        student={enrollStudent}
+        onClose={() => setEnrollStudent(null)}
+        onUpdated={fetchStudents}
+      />
     </div>
   );
 }

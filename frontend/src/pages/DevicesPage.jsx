@@ -43,10 +43,10 @@ export default function DevicesPage() {
     }
   }, [toast]);
 
-  // Initial load + polling every 30s to keep Online/Offline status fresh
+  // Initial load + polling every 15s to keep Online/Offline status fresh
   useEffect(() => {
     fetchDevices();
-    const timer = setInterval(() => fetchDevices(true), 30_000);
+    const timer = setInterval(() => fetchDevices(true), 15_000);
     return () => clearInterval(timer);
   }, [fetchDevices]);
 

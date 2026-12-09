@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock, Video, VideoOff } from 'lucide-react';
 import api from '../lib/api';
 
 export default function DisplayPage() {
@@ -8,6 +8,8 @@ export default function DisplayPage() {
   const [time, setTime] = useState(new Date());
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState(localStorage.getItem('display_device_id') || '');
+  const [streamError, setStreamError] = useState(false);
+  const [streamEnabled, setStreamEnabled] = useState(() => localStorage.getItem('display_stream_enabled') === '1');
   const connectedRef = useRef(false);
   const timerRef = useRef(null);
 
@@ -23,12 +25,41 @@ export default function DisplayPage() {
     fetchLatest(selectedDeviceId);
 
     // Polling setiap 2 detik untuk menangkap absensi baru
-    const interval = setInterval(() => {
+    const scanInterval = setInterval(() => {
       fetchLatest(selectedDeviceId);
     }, 2000);
 
-    return () => clearInterval(interval);
+    // Refresh status online & IP kamera setiap 15 detik
+    const deviceInterval = setInterval(() => {
+      fetchDevices();
+    }, 15000);
+
+    return () => {
+      clearInterval(scanInterval);
+      clearInterval(deviceInterval);
+    };
   }, [selectedDeviceId]);
+
+  const activeCam = React.useMemo(() => {
+    if (selectedDeviceId) {
+      const dev = devices.find(d => String(d.id) === String(selectedDeviceId));
+      return dev && dev.type === 'esp32_cam' && dev.is_online && dev.ip_address ? dev : null;
+    }
+    return devices.find(d => d.type === 'esp32_cam' && d.is_online && d.ip_address) || null;
+  }, [devices, selectedDeviceId]);
+
+  useEffect(() => {
+    setStreamError(false);
+  }, [activeCam?.id, activeCam?.ip_address]);
+
+  const toggleStream = () => {
+    setStreamEnabled(prev => {
+      const next = !prev;
+      localStorage.setItem('display_stream_enabled', next ? '1' : '0');
+      setStreamError(false);
+      return next;
+    });
+  };
 
   const fetchDevices = async () => {
     try {
@@ -162,6 +193,67 @@ export default function DisplayPage() {
                 <div className="text-5xl font-mono font-black mt-8 text-[#6d28d9]">
                   {formatTime(latestScan.scanned_at)}
                 </div>
+              </div>
+            </div>
+          ) : activeCam ? (
+            <div className="w-full max-w-3xl bg-white border-[4px] border-black rounded-3xl shadow-[12px_12px_0_#0d0d0d] p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  {streamEnabled && !streamError ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#f43f5e] text-white border-2 border-black text-xs font-black">
+                      <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                      LIVE KAMERA
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-gray-200 text-[#0d0d0d] border-2 border-black text-xs font-black">
+                      <VideoOff size={13} />
+                      STREAM NONAKTIF
+                    </span>
+                  )}
+                  <span className="text-sm font-black text-[#0d0d0d]">
+                    {activeCam.name} ({activeCam.location})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleStream}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-black text-xs font-black shadow-[2px_2px_0_#0d0d0d] cursor-pointer transition-all ${
+                    streamEnabled
+                      ? 'bg-[#f43f5e] text-white hover:bg-rose-600'
+                      : 'bg-[#84cc16] text-black hover:bg-lime-400'
+                  }`}
+                >
+                  {streamEnabled ? <><VideoOff size={14} /> Matikan Stream</> : <><Video size={14} /> Aktifkan Live Camera</>}
+                </button>
+              </div>
+
+              {streamEnabled && !streamError ? (
+                <div className="relative bg-black border-[3px] border-black rounded-2xl overflow-hidden aspect-video">
+                  <img
+                    src={`http://${activeCam.ip_address}:81/stream`}
+                    alt={`Live Stream ${activeCam.name}`}
+                    onError={() => setStreamError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="relative bg-[#f2ede4] border-[3px] border-black rounded-2xl aspect-video flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="text-6xl">👋</div>
+                  <p className="text-base font-black text-[#0d0d0d]">
+                    {streamError ? 'Gagal terhubung ke live stream kamera' : 'Live Stream Kamera Dinonaktifkan'}
+                  </p>
+                  <p className="text-xs font-semibold text-gray-600 max-w-md">
+                    {streamError
+                      ? `Pastikan ESP32-CAM (${activeCam.ip_address}:81) aktif di jaringan yang sama.`
+                      : 'Kamera tetap memotret otomatis saat kartu di-tap. Klik "Aktifkan Live Camera" jika ingin melihat pratinjau langsung.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="text-center pt-1">
+                <h2 className="text-2xl font-black text-[#0d0d0d] uppercase tracking-wider">
+                  Silakan Tap Kartu Anda di Depan Kamera
+                </h2>
               </div>
             </div>
           ) : (

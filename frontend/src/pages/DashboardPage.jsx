@@ -35,7 +35,8 @@ export default function DashboardPage() {
       api.get('/dashboard/trend').catch(() => ({ data: [] })),
     ]).then(([statsRes, feedRes, trendRes]) => {
       setStats(statsRes.data);
-      setRecentFeed(feedRes.data.data ?? []);
+      const feedData = Array.isArray(feedRes.data) ? feedRes.data : (feedRes.data?.data ?? []);
+      setRecentFeed(feedData);
       setChartData(trendRes.data ?? []);
     }).finally(() => setLoadingStats(false));
   };
@@ -57,9 +58,6 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Ringkasan Hari Ini</h2>
-          <p className="text-sm font-semibold text-gray-500 mt-0.5">
-            {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
         </div>
         <button
           onClick={fetchDashboard}

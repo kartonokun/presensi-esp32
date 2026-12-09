@@ -76,17 +76,54 @@ Gunakan *firmware*: `hardware/esp32_cam_attendance/esp32_cam_attendance.ino`
 > [!WARNING]
 > Karena sebagian besar GPIO ESP32-CAM digunakan oleh Kamera dan PSRAM, kita "meminjam" jalur SPI yang biasanya dipakai untuk modul MicroSD. **Jangan pasang kartu memori MicroSD** jika menggunakan modul RFID ini agar tidak terjadi *bentrok* data.
 
-| Komponen (MFRC522) | Pin ESP32-CAM | Deskripsi Penting |
-| :--- | :--- | :--- |
-| **VCC (RFID)** | **3.3V** | Catu daya 3.3 Volt |
-| **GND (RFID)** | **GND** | Grounding |
-| **SDA (SS)** | **GPIO 13** | Pin Data 3 (SD Card) |
-| **SCK** | **GPIO 14** | Pin CLK (SD Card) |
-| **MOSI** | **GPIO 15** | Pin CMD (SD Card) |
-| **MISO** | **GPIO 2** | Pin Data 0 (SD Card). *Catatan: Hati-hati, ini strapping pin. Jika gagal boot, lepas kabel MISO saat dinyalakan.* |
-| **RST (Reset)** | **GPIO 12** | Pin Data 2 (SD Card) |
+#### 1. Wiring Modul RFID MFRC522 & Power ke ESP32-CAM
 
-*(Buzzer & LED tambahan tidak digunakan pada versi ESP32-CAM untuk menghemat pin dan mencegah kerusakan boot. Kamera akan memanfaatkan Flash LED bawaan di GPIO 4 sebagai indikator absensi).*
+| Komponen / Pin | Pin ESP32-CAM | Deskripsi Penting |
+| :--- | :--- | :--- |
+| **Power Supply 5V** | **5V** | Catu daya utama board (gunakan adaptor 5V minimal 2A agar kamera & WiFi tidak *brownout*) |
+| **Power Ground** | **GND** | Grounding utama (satukan GND adaptor, FTDI, dan RFID) |
+| **VCC (RFID)** | **3.3V** | Catu daya modul MFRC522 (**WAJIB 3.3V**, jangan sambung ke 5V!) |
+| **GND (RFID)** | **GND** | Grounding modul RFID |
+| **SDA (SS - RFID)** | **GPIO 13** | Pin Data 3 (SD Card) |
+| **SCK (RFID)** | **GPIO 14** | Pin CLK (SD Card) |
+| **MOSI (RFID)** | **GPIO 15** | Pin CMD (SD Card) |
+| **MISO (RFID)** | **GPIO 2** | Pin Data 0 (SD Card). *Strapping pin: jika gagal boot/upload, lepas sementara kabel ini saat flashing.* |
+| **RST (Reset - RFID)** | **3.3V** *(bukan GPIO 12)* | Hubungkan ke **3.3V** (firmware memakai *Soft Reset* SPI, sehingga **GPIO 12 dikosongkan** agar tidak memicu boot error 1.8V flash) |
+| **IRQ (RFID)** | *Kosongkan* | Tidak digunakan |
+| **VCC (LCD 16x2 I2C)** | **5V** | Catu daya LCD (paralel dengan 5V adaptor) |
+| **GND (LCD 16x2 I2C)** | **GND** | Grounding LCD |
+| **SDA (LCD 16x2 I2C)** | **GPIO 3 (U0R)** | Data Line I2C (*lepas saat upload via FTDI!*) |
+| **SCL (LCD 16x2 I2C)** | **GPIO 1 (U0T)** | Clock Line I2C (*lepas saat upload via FTDI!*) |
+| **Active Buzzer (+)** | **GPIO 12** | Indikator suara (Buzzer (-) wajib ke **GND** agar boot aman) |
+| **LED Indikator (+)** | **GPIO 4** *(via R 220Ω)* | Indikator lampu (LED (-) ke **GND**; flash bawaan tidak dipakai memotret) |
+
+> [!NOTE]
+> - Karena `GPIO 3 (U0R)` dan `GPIO 1 (U0T)` dipakai untuk LCD I2C, Serial Monitor otomatis dimatikan (`#define USE_LCD_I2C 1`). Pastikan kabel `SDA`/`SCL` LCD dilepas sementara saat mengunggah kode melalui FTDI/USB-to-TTL.
+> - **GPIO 4** digunakan khusus sebagai pin indikator **Buzzer + LED** (flash saat mengambil foto sudah dinonaktifkan di firmware). Karena jalur PCB ESP32-CAM menghubungkan `GPIO 4` ke Flash LED bawaan, lampu flash bawaan juga akan ikut berkedip bersamaan dengan buzzer/LED saat status muncul.
+
+#### 2. Wiring Upload Program (USB-to-TTL / FTDI)
+Jika tidak memakai shield **ESP32-CAM-MB**, hubungkan modul **FTDI / USB-to-TTL** sebagai berikut:
+
+| Pin USB-to-TTL (FTDI) | Pin ESP32-CAM | Keterangan |
+| :--- | :--- | :--- |
+| **5V (VCC)** | **5V** | Catu daya saat flashing |
+| **GND** | **GND** | Ground bersama |
+| **TX** | **U0R** (GPIO 3 / RX) | Jalur data serial |
+| **RX** | **U0T** (GPIO 1 / TX) | Jalur data serial |
+| *Jumper Mode Upload* | **GPIO 0 ↔ GND** | **Pasang** sebelum upload/tekan Reset; **lepas** lalu pasang LCD & tekan Reset untuk menjalankan program |
+
+#### 3. Arti Pola Indikator Buzzer + LED (GPIO 4) & Tampilan LCD 16x2
+*(Informasi status tampil di LCD 16x2 sekaligus berbunyi & berkedip pada Buzzer + LED di GPIO 4).*
+
+| Pola Bunyi Buzzer & Kedip LED | Arti Status |
+| :--- | :--- |
+| **1x panjang (500ms)** | Absen berhasil |
+| **2x pendek** | Sudah absen (duplikat) |
+| **6x cepat + 2x lambat** | Wajah tidak cocok (*face mismatch*) |
+| **3x pendek** | Warning (belum absen masuk) |
+| **3x lambat** | Kartu RFID tidak terdaftar |
+| **4x lambat** | Gagal koneksi / HTTP error |
+| **5x cepat** | Gagal terhubung ke WiFi |
 
 ---
 

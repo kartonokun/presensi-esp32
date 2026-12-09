@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Student;
 use App\Models\Device;
 use App\Models\Attendance;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -54,46 +55,617 @@ class DashboardController extends Controller
         }));
     }
 
+    private function buildAttendanceQuery(Request $request)
+    {
+        $query = Attendance::with(['student', 'device']);
+
+        if ($request->filled('date')) {
+            $query->whereDate('scanned_at', $request->date);
+        }
+
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('student', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('grade') && $request->grade !== 'all') {
+            $grade = strtoupper($request->grade);
+            $query->whereHas('student', function ($q) use ($grade) {
+                $this->applyGradeFilter($q, $grade);
+            });
+        }
+
+        if ($request->filled('class_name') && $request->class_name !== 'all') {
+            $className = $request->class_name;
+            $query->whereHas('student', function ($q) use ($className) {
+                $this->applyClassFilter($q, $className);
+            });
+        }
+
+        $sort = $request->input('sort', 'newest');
+        if (in_array($sort, ['name_asc', 'name_desc', 'class_asc', 'class_desc'], true)) {
+            $dir = str_ends_with($sort, '_asc') ? 'asc' : 'desc';
+            $col = str_starts_with($sort, 'class_') ? 'students.class_name' : 'students.name';
+            $query->join('students', 'attendances.student_id', '=', 'students.id')
+                  ->orderBy($col, $dir)
+                  ->orderBy('attendances.scanned_at', 'desc')
+                  ->select('attendances.*');
+        } elseif ($sort === 'device_asc' || $sort === 'device_desc') {
+            $dir = $sort === 'device_asc' ? 'asc' : 'desc';
+            $query->leftJoin('devices', 'attendances.device_id', '=', 'devices.id')
+                  ->orderBy('devices.name', $dir)
+                  ->orderBy('attendances.scanned_at', 'desc')
+                  ->select('attendances.*');
+        } elseif ($sort === 'type_asc' || $sort === 'type_desc') {
+            $query->orderBy('type', $sort === 'type_asc' ? 'asc' : 'desc')
+                  ->orderBy('scanned_at', 'desc');
+        } elseif ($sort === 'status_asc' || $sort === 'status_desc') {
+            $query->orderBy('status', $sort === 'status_asc' ? 'asc' : 'desc')
+                  ->orderBy('scanned_at', 'desc');
+        } elseif ($sort === 'oldest') {
+            $query->orderBy('scanned_at', 'asc');
+        } else {
+            $query->orderBy('scanned_at', 'desc');
+        }
+
+        return $query;
+    }
+
     public function attendance(Request $request)
     {
-        // Cache list results for 30 seconds
-        $cacheKey = 'attendance_list_' . md5($request->fullUrl());
-        
-        return response()->json(cache()->remember($cacheKey, 30, function () use ($request) {
-            $query = Attendance::with(['student', 'device'])->orderBy('scanned_at', 'desc');
+        // Cache list results for 15 seconds (invalidated on manual updates via version)
+        $ver = cache()->get('attendance_cache_version', 1);
+        $cacheKey = 'attendance_list_' . $ver . '_' . md5($request->fullUrl());
 
-            if ($request->filled('date')) {
-                $query->whereDate('scanned_at', $request->date);
-            }
-
-            if ($request->filled('type')) {
-                $query->where('type', $request->type);
-            }
-
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->whereHas('student', function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('nisn', 'like', "%{$search}%");
-                });
-            }
-
-            return $query->paginate(50);
+        return response()->json(cache()->remember($cacheKey, 15, function () use ($request) {
+            $paginated = $this->buildAttendanceQuery($request)->paginate(50)->toArray();
+            $paginated['classes'] = $this->getDistinctClasses();
+            return $paginated;
         }));
+    }
+
+    public function exportAttendance(Request $request)
+    {
+        $format = strtolower($request->input('format', 'csv'));
+        $rows = $this->buildAttendanceQuery($request)->take(2000)->get();
+
+        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas', 'Jenis', 'Status', 'Perangkat', 'Waktu Scan'];
+        $statusMap = [
+            'present'         => 'HADIR',
+            'late'            => 'TERLAMBAT',
+            'sick'            => 'SAKIT',
+            'excused'         => 'IZIN',
+            'early_leave'     => 'PULANG CEPAT',
+            'school_duty'     => 'TUGAS SEKOLAH',
+            'remote_learning' => 'PJJ',
+        ];
+
+        $dataRows = [$headers];
+        foreach ($rows as $i => $r) {
+            $dataRows[] = [
+                $i + 1,
+                $r->student->name ?? '-',
+                $r->student->nisn ?? '-',
+                $r->student->class_name ?? '-',
+                $r->type === 'in' ? 'Masuk' : 'Pulang',
+                $statusMap[$r->status] ?? strtoupper((string) $r->status),
+                $r->device->name ?? '-',
+                $r->scanned_at ? Carbon::parse($r->scanned_at)->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') : '-',
+            ];
+        }
+
+        return $this->streamSpreadsheetDownload($dataRows, 'log_kehadiran', $format);
+    }
+
+    private function applyGradeFilter($query, string $grade): void
+    {
+        if ($grade === 'LULUS') {
+            $query->whereRaw('UPPER(class_name) = ?', ['LULUS']);
+        } elseif (in_array($grade, ['X', 'XI', 'XII'], true)) {
+            $query->where(function ($q) use ($grade) {
+                $q->whereRaw('UPPER(class_name) = ?', [$grade])
+                  ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade}-%"])
+                  ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade} %"])
+                  ->orWhereRaw('UPPER(class_name) LIKE ?', ["{$grade}/%"]);
+            });
+        }
+    }
+
+    private function applyClassFilter($query, string $className): void
+    {
+        $normalized = strtoupper(trim($className));
+        $query->whereRaw('TRIM(UPPER(class_name)) = ?', [$normalized]);
+    }
+
+    private function getDistinctClasses()
+    {
+        return Student::query()
+            ->whereNotNull('class_name')
+            ->whereRaw("TRIM(class_name) != ''")
+            ->selectRaw('TRIM(class_name) as class_name')
+            ->distinct()
+            ->orderBy('class_name')
+            ->pluck('class_name')
+            ->values();
+    }
+
+    /**
+     * Helper: Query siswa dengan filter search, grade, dan sort A-Z / Z-A.
+     */
+    private function buildFilteredStudents(Request $request)
+    {
+        $query = Student::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%")
+                  ->orWhere('class_name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('grade') && $request->grade !== 'all') {
+            $this->applyGradeFilter($query, strtoupper($request->grade));
+        }
+
+        if ($request->filled('class_name') && $request->class_name !== 'all') {
+            $this->applyClassFilter($query, $request->class_name);
+        }
+
+        $sort = $request->input('sort', 'name_asc');
+        match ($sort) {
+            'name_desc'  => $query->orderBy('name', 'desc'),
+            'class_asc'  => $query->orderBy('class_name', 'asc')->orderBy('name', 'asc'),
+            'class_desc' => $query->orderBy('class_name', 'desc')->orderBy('name', 'asc'),
+            default      => $query->orderBy('name', 'asc'),
+        };
+
+        return $query->get(['id', 'name', 'nisn', 'class_name']);
+    }
+
+    /**
+     * Hitung rekapitulasi presensi dalam rentang tanggal (mingguan atau bulanan).
+     * Hari Sabtu & Minggu otomatis terdata LIBUR.
+     */
+    private function computeRecapRange(Request $request, Carbon $start, Carbon $end): array
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $todayEnd = Carbon::today($timezone)->endOfDay();
+        $students = $this->buildFilteredStudents($request);
+
+        $attendances = Attendance::whereBetween('scanned_at', [
+                $start->copy()->startOfDay(),
+                $end->copy()->endOfDay(),
+            ])
+            ->whereIn('type', ['in', 'out'])
+            ->get(['student_id', 'type', 'status', 'scanned_at']);
+
+        // Index by student_id + Y-m-d (out with early_leave overrides in status)
+        $byStudentDate = [];
+        foreach ($attendances as $att) {
+            $d = Carbon::parse($att->scanned_at)->timezone($timezone)->format('Y-m-d');
+            if ($att->type === 'out') {
+                if ($att->status === 'early_leave') {
+                    $byStudentDate[$att->student_id][$d] = 'early_leave';
+                }
+            } elseif (!isset($byStudentDate[$att->student_id][$d])) {
+                $byStudentDate[$att->student_id][$d] = $att->status;
+            }
+        }
+
+        // Build list of days in range
+        $days = [];
+        $cursor = $start->copy()->startOfDay();
+        while ($cursor->lte($end)) {
+            $days[] = [
+                'date'       => $cursor->format('Y-m-d'),
+                'label'      => $cursor->locale('id')->isoFormat('ddd, DD/MM/YYYY'),
+                'day_short'  => $cursor->locale('id')->isoFormat('ddd'),
+                'is_weekend' => $cursor->isWeekend(), // Sabtu & Minggu = Libur
+                'is_future'  => $cursor->gt($todayEnd),
+            ];
+            $cursor->addDay();
+        }
+
+        $records = [];
+        foreach ($students as $student) {
+            $summary = ['hadir' => 0, 'terlambat' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'libur' => 0, 'hari_kerja' => 0];
+            $daily = [];
+
+            foreach ($days as $day) {
+                if ($day['is_weekend']) {
+                    $daily[$day['date']] = 'LIBUR';
+                    $summary['libur']++;
+                    continue;
+                }
+
+                $status = $byStudentDate[$student->id][$day['date']] ?? null;
+                if (in_array($status, ['present', 'early_leave', 'school_duty', 'remote_learning'], true)) {
+                    $daily[$day['date']] = match ($status) {
+                        'early_leave'     => 'PULANG CEPAT',
+                        'school_duty'     => 'TUGAS SEKOLAH',
+                        'remote_learning' => 'PJJ',
+                        default           => 'HADIR',
+                    };
+                    $summary['hadir']++;
+                    $summary['hari_kerja']++;
+                } elseif ($status === 'late') {
+                    $daily[$day['date']] = 'TERLAMBAT';
+                    $summary['terlambat']++;
+                    $summary['hari_kerja']++;
+                } elseif ($status === 'sick') {
+                    $daily[$day['date']] = 'SAKIT';
+                    $summary['sakit']++;
+                    $summary['hari_kerja']++;
+                } elseif ($status === 'excused') {
+                    $daily[$day['date']] = 'IZIN';
+                    $summary['izin']++;
+                    $summary['hari_kerja']++;
+                } elseif ($day['is_future']) {
+                    $daily[$day['date']] = '-';
+                } else {
+                    $daily[$day['date']] = 'ALPA';
+                    $summary['alpa']++;
+                    $summary['hari_kerja']++;
+                }
+            }
+
+            $totalPresent = $summary['hadir'] + $summary['terlambat'];
+            $rate = $summary['hari_kerja'] > 0
+                ? round(($totalPresent / $summary['hari_kerja']) * 100, 1)
+                : 0;
+
+            $records[] = [
+                'student_id'      => $student->id,
+                'name'            => $student->name,
+                'nisn'            => $student->nisn,
+                'class_name'      => $student->class_name,
+                'daily'           => $daily,
+                'summary'         => $summary,
+                'attendance_rate' => $rate,
+            ];
+        }
+
+        // Sortir dinamis untuk semua kolom tabel Rekap Mingguan & Bulanan
+        $sort = $request->input('sort', 'name_asc');
+        if (!in_array($sort, ['name_asc', 'name_desc', 'class_asc', 'class_desc'], true)) {
+            usort($records, function ($a, $b) use ($sort) {
+                return match ($sort) {
+                    'nisn_asc'       => strcmp((string) $a['nisn'], (string) $b['nisn']),
+                    'nisn_desc'      => strcmp((string) $b['nisn'], (string) $a['nisn']),
+                    'work_asc'       => $a['summary']['hari_kerja'] <=> $b['summary']['hari_kerja'],
+                    'work_desc'      => $b['summary']['hari_kerja'] <=> $a['summary']['hari_kerja'],
+                    'hadir_asc'      => $a['summary']['hadir'] <=> $b['summary']['hadir'],
+                    'hadir_desc'     => $b['summary']['hadir'] <=> $a['summary']['hadir'],
+                    'terlambat_asc'  => $a['summary']['terlambat'] <=> $b['summary']['terlambat'],
+                    'terlambat_desc' => $b['summary']['terlambat'] <=> $a['summary']['terlambat'],
+                    'sakit_asc'      => $a['summary']['sakit'] <=> $b['summary']['sakit'],
+                    'sakit_desc'     => $b['summary']['sakit'] <=> $a['summary']['sakit'],
+                    'izin_asc'       => $a['summary']['izin'] <=> $b['summary']['izin'],
+                    'izin_desc'      => $b['summary']['izin'] <=> $a['summary']['izin'],
+                    'alpa_asc'       => $a['summary']['alpa'] <=> $b['summary']['alpa'],
+                    'alpa_desc'      => $b['summary']['alpa'] <=> $a['summary']['alpa'],
+                    'libur_asc'      => $a['summary']['libur'] <=> $b['summary']['libur'],
+                    'libur_desc'     => $b['summary']['libur'] <=> $a['summary']['libur'],
+                    'rate_asc'       => $a['attendance_rate'] <=> $b['attendance_rate'],
+                    'rate_desc'      => $b['attendance_rate'] <=> $a['attendance_rate'],
+                    default          => 0,
+                };
+            });
+        }
+
+        $classes = $this->getDistinctClasses();
+
+        return [
+            'start_date' => $start->format('Y-m-d'),
+            'end_date'   => $end->format('Y-m-d'),
+            'classes'    => $classes,
+            'days'       => $days,
+            'records'    => $records,
+        ];
+    }
+
+    private function resolveWeeklyRange(Request $request, string $timezone): array
+    {
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start = Carbon::parse($request->start_date, $timezone)->startOfDay();
+            $end   = Carbon::parse($request->end_date, $timezone)->endOfDay();
+            if ($end->lt($start)) {
+                [$start, $end] = [$end->copy()->startOfDay(), $start->copy()->endOfDay()];
+            }
+            return [$start, $end];
+        }
+
+        $ref = $request->filled('date')
+            ? Carbon::parse($request->date, $timezone)
+            : Carbon::today($timezone);
+
+        return [
+            $ref->copy()->startOfWeek(Carbon::MONDAY),
+            $ref->copy()->endOfWeek(Carbon::SUNDAY),
+        ];
+    }
+
+    public function weeklyRecap(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        [$start, $end] = $this->resolveWeeklyRange($request, $timezone);
+
+        return response()->json($this->computeRecapRange($request, $start, $end));
+    }
+
+    public function exportWeeklyRecap(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        [$start, $end] = $this->resolveWeeklyRange($request, $timezone);
+        $recap = $this->computeRecapRange($request, $start, $end);
+
+        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas'];
+        foreach ($recap['days'] as $day) {
+            $headers[] = $day['label'] . ($day['is_weekend'] ? ' (Libur)' : '');
+        }
+        $headers = array_merge($headers, ['Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran (%)']);
+
+        $dataRows = [$headers];
+        foreach ($recap['records'] as $i => $rec) {
+            $row = [$i + 1, $rec['name'], $rec['nisn'], $rec['class_name']];
+            foreach ($recap['days'] as $day) {
+                $row[] = $rec['daily'][$day['date']] ?? '-';
+            }
+            $row[] = $rec['summary']['hadir'];
+            $row[] = $rec['summary']['terlambat'];
+            $row[] = $rec['summary']['sakit'];
+            $row[] = $rec['summary']['izin'];
+            $row[] = $rec['summary']['alpa'];
+            $row[] = $rec['summary']['libur'];
+            $row[] = $rec['attendance_rate'] . '%';
+            $dataRows[] = $row;
+        }
+
+        $format = strtolower($request->input('format', 'csv'));
+        return $this->streamSpreadsheetDownload(
+            $dataRows,
+            "rekap_mingguan_{$recap['start_date']}_{$recap['end_date']}",
+            $format
+        );
+    }
+
+    public function monthlyRecap(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $monthStr = $request->input('month', Carbon::today($timezone)->format('Y-m'));
+        $ref = Carbon::createFromFormat('Y-m', $monthStr, $timezone)->startOfMonth();
+        $end = $ref->copy()->endOfMonth();
+
+        return response()->json(array_merge(
+            ['month' => $monthStr],
+            $this->computeRecapRange($request, $ref, $end)
+        ));
+    }
+
+    public function exportMonthlyRecap(Request $request)
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $monthStr = $request->input('month', Carbon::today($timezone)->format('Y-m'));
+        $ref = Carbon::createFromFormat('Y-m', $monthStr, $timezone)->startOfMonth();
+        $end = $ref->copy()->endOfMonth();
+
+        $recap = $this->computeRecapRange($request, $ref, $end);
+
+        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur (Sabtu/Minggu)', 'Kehadiran (%)'];
+        $dataRows = [$headers];
+        foreach ($recap['records'] as $i => $rec) {
+            $dataRows[] = [
+                $i + 1,
+                $rec['name'],
+                $rec['nisn'],
+                $rec['class_name'],
+                $rec['summary']['hari_kerja'],
+                $rec['summary']['hadir'],
+                $rec['summary']['terlambat'],
+                $rec['summary']['sakit'],
+                $rec['summary']['izin'],
+                $rec['summary']['alpa'],
+                $rec['summary']['libur'],
+                $rec['attendance_rate'] . '%',
+            ];
+        }
+
+        $format = strtolower($request->input('format', 'csv'));
+        return $this->streamSpreadsheetDownload($dataRows, "rekap_bulanan_{$monthStr}", $format);
+    }
+
+    /**
+     * Helper: Unduh data tabular dalam format CSV atau Excel (.xlsx).
+     */
+    private function streamSpreadsheetDownload(array $rows, string $baseName, string $format)
+    {
+        if ($format === 'xlsx') {
+            $binary = \Shuchkin\SimpleXLSXGen::fromArray($rows)->__toString();
+            return response($binary, 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"{$baseName}.xlsx\"",
+                'Cache-Control' => 'no-cache, must-revalidate',
+            ]);
+        }
+
+        return response()->stream(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            foreach ($rows as $row) {
+                fputcsv($out, $row);
+            }
+            fclose($out);
+        }, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$baseName}.csv\"",
+            'Cache-Control' => 'no-cache, must-revalidate',
+        ]);
     }
 
     public function students(Request $request)
     {
-        $query = Student::orderBy('name', 'asc');
+        $query = Student::query();
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where('name', 'like', "%{$search}%")
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
                   ->orWhere('nisn', 'like', "%{$search}%")
                   ->orWhere('class_name', 'like', "%{$search}%");
+            });
         }
 
-        return response()->json($query->paginate(50));
+        // Filter tingkat kelas (X, XI, XII, LULUS) — kompatibel MySQL & SQLite
+        if ($request->filled('grade') && $request->grade !== 'all') {
+            $this->applyGradeFilter($query, strtoupper($request->grade));
+        }
+
+        // Filter kelas spesifik & urutkan A-Z / Z-A
+        if ($request->filled('class_name') && $request->class_name !== 'all') {
+            $this->applyClassFilter($query, $request->class_name);
+        }
+
+        $sort = $request->input('sort', 'name_asc');
+        match ($sort) {
+            'name_desc'  => $query->orderBy('name', 'desc'),
+            'class_asc'  => $query->orderBy('class_name', 'asc')->orderBy('name', 'asc'),
+            'class_desc' => $query->orderBy('class_name', 'desc')->orderBy('name', 'asc'),
+            'newest'     => $query->orderBy('id', 'desc'),
+            default      => $query->orderBy('name', 'asc'),
+        };
+
+        $paginated = $query->paginate(50)->toArray();
+        $paginated['classes'] = $this->getDistinctClasses();
+
+        return response()->json($paginated);
+    }
+
+    /**
+     * Unduh seluruh data siswa (mengikuti filter search, grade, dan sort)
+     * dalam format Excel (.xlsx) atau JSON (untuk PDF di frontend).
+     */
+    public function exportStudents(Request $request)
+    {
+        $query = Student::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%")
+                  ->orWhere('class_name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('grade') && $request->grade !== 'all') {
+            $this->applyGradeFilter($query, strtoupper($request->grade));
+        }
+
+        if ($request->filled('class_name') && $request->class_name !== 'all') {
+            $this->applyClassFilter($query, $request->class_name);
+        }
+
+        $sort = $request->input('sort', 'name_asc');
+        match ($sort) {
+            'name_desc'  => $query->orderBy('name', 'desc'),
+            'class_asc'  => $query->orderBy('class_name', 'asc')->orderBy('name', 'asc'),
+            'class_desc' => $query->orderBy('class_name', 'desc')->orderBy('name', 'asc'),
+            'newest'     => $query->orderBy('id', 'desc'),
+            default      => $query->orderBy('name', 'asc'),
+        };
+
+        $students = $query->get();
+        $format = strtolower($request->input('format', 'xlsx'));
+
+        if ($format === 'json') {
+            return response()->json($students);
+        }
+
+        $rows = [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua', 'Sampel Wajah']];
+        foreach ($students as $i => $s) {
+            $poseCount = count($s->getReferencePhotosList());
+            $rows[] = [
+                $i + 1,
+                $s->name,
+                $s->nisn,
+                $s->class_name,
+                $s->rfid_uid ?: '-',
+                $s->parent_whatsapp ?: '-',
+                "{$poseCount}/3",
+            ];
+        }
+
+        return $this->streamSpreadsheetDownload($rows, 'data_siswa', $format === 'csv' ? 'csv' : 'xlsx');
+    }
+
+    /**
+     * Hitung preview jumlah siswa per tingkat untuk fitur Kenaikan Kelas.
+     */
+    public function promotePreview()
+    {
+        $counts = ['x_to_xi' => 0, 'xi_to_xii' => 0, 'xii_to_graduated' => 0];
+
+        foreach (Student::select('id', 'class_name')->cursor() as $student) {
+            $cls = trim((string) $student->class_name);
+            if (preg_match('/^XII(?=$|[\s\-_\/])/i', $cls)) {
+                $counts['xii_to_graduated']++;
+            } elseif (preg_match('/^XI(?=$|[\s\-_\/])/i', $cls)) {
+                $counts['xi_to_xii']++;
+            } elseif (preg_match('/^X(?=$|[\s\-_\/])/i', $cls)) {
+                $counts['x_to_xi']++;
+            }
+        }
+
+        return response()->json($counts);
+    }
+
+    /**
+     * Eksekusi Kenaikan Kelas massal:
+     * X -> XI, XI -> XII, XII -> LULUS (bisa pilih tingkat via parameter grades).
+     */
+    public function promoteStudents(Request $request)
+    {
+        $validated = $request->validate([
+            'grades'   => 'nullable|array',
+            'grades.*' => 'in:X,XI,XII',
+        ]);
+
+        $selected = $validated['grades'] ?? ['X', 'XI', 'XII'];
+        $counts = ['x_to_xi' => 0, 'xi_to_xii' => 0, 'xii_to_graduated' => 0];
+
+        \Illuminate\Support\Facades\DB::transaction(function () use (&$counts, $selected) {
+            foreach (Student::lockForUpdate()->get() as $student) {
+                $cls = trim((string) $student->class_name);
+
+                if (in_array('XII', $selected, true) && preg_match('/^XII(?=$|[\s\-_\/])/i', $cls)) {
+                    $student->update(['class_name' => 'LULUS']);
+                    $counts['xii_to_graduated']++;
+                } elseif (in_array('XI', $selected, true) && preg_match('/^XI(?=$|[\s\-_\/])/i', $cls)) {
+                    $student->update(['class_name' => 'XII' . substr($cls, 2)]);
+                    $counts['xi_to_xii']++;
+                } elseif (in_array('X', $selected, true) && preg_match('/^X(?=$|[\s\-_\/])/i', $cls)) {
+                    $student->update(['class_name' => 'XI' . substr($cls, 1)]);
+                    $counts['x_to_xi']++;
+                }
+            }
+        });
+
+        $total = $counts['x_to_xi'] + $counts['xi_to_xii'] + $counts['xii_to_graduated'];
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "$total siswa berhasil dinaikkan kelas (X→XI: {$counts['x_to_xi']}, XI→XII: {$counts['xi_to_xii']}, XII→LULUS: {$counts['xii_to_graduated']}).",
+            'counts'  => $counts,
+        ]);
     }
 
     public function deleteStudent(int $id)
@@ -137,63 +709,89 @@ class DashboardController extends Controller
 
     public function downloadTemplate()
     {
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="template_siswa.csv"',
-            'Pragma' => 'no-cache',
-            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
-            'Expires' => '0'
+        $rows = [
+            ['nama', 'nisn', 'kelas', 'rfid_uid', 'whatsapp_ortu'],
+            ['Budi Santoso', '1234567890', 'XII-RPL-1', 'A1B2C3D4', '6281234567890'],
         ];
 
-        $columns = ['nama', 'nisn', 'kelas', 'rfid_uid', 'whatsapp_ortu'];
+        $xlsx = \Shuchkin\SimpleXLSXGen::fromArray($rows);
+        $binary = $xlsx->__toString();
 
-        $callback = function() use ($columns) {
-            $file = fopen('php://output', 'w');
-            fputcsv($file, $columns);
-            
-            // Add a sample row
-            fputcsv($file, ['Budi Santoso', '1234567890', 'XII-RPL-1', 'A1B2C3D4', '6281234567890']);
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return response($binary, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="template_siswa.xlsx"',
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ]);
     }
 
     public function importCsv(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:csv,txt'
+            'file' => 'required|file|extensions:xlsx,csv,txt|max:4096'
         ]);
 
         $file = $request->file('file');
         $filePath = $file->getRealPath();
+        $ext = strtolower($file->getClientOriginalExtension());
 
-        $handle = fopen($filePath, 'r');
-        $header = fgetcsv($handle, 1000, ',');
+        // Baca seluruh baris dari Excel (.xlsx) atau CSV sebagai fallback
+        $allRows = [];
+        if ($ext === 'xlsx') {
+            $xlsx = \Shuchkin\SimpleXLSX::parse($filePath);
+            if (!$xlsx) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Gagal membaca file Excel: ' . \Shuchkin\SimpleXLSX::parseError()
+                ], 422);
+            }
+            $allRows = $xlsx->rows();
+        } else {
+            $handle = fopen($filePath, 'r');
+            $firstLine = fgets($handle);
+            if ($firstLine !== false) {
+                $firstLine = preg_replace('/^\xEF\xBB\xBF/', '', $firstLine);
+                $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+                $allRows[] = str_getcsv(trim($firstLine), $delimiter);
+                while (($row = fgetcsv($handle, 2000, $delimiter)) !== false) {
+                    $allRows[] = $row;
+                }
+            }
+            fclose($handle);
+        }
 
+        if (empty($allRows)) {
+            return response()->json(['status' => 'error', 'message' => 'File Excel/CSV kosong.'], 422);
+        }
+
+        $header = array_shift($allRows);
         if (!$header || count($header) < 3) {
             return response()->json(['status' => 'error', 'message' => 'Format file tidak sesuai template.'], 422);
         }
 
         // Standardize headers
-        $header = array_map('trim', $header);
-        $header = array_map('strtolower', $header);
+        $header = array_map(fn ($h) => strtolower(trim((string) $h)), $header);
+        $headerCount = count($header);
 
         $imported = 0;
+        $updated = 0;
         $failed = [];
         $rowNum = 1;
 
-        while (($row = fgetcsv($handle, 1000, ',')) !== false) {
+        foreach ($allRows as $row) {
             $rowNum++;
-            if (empty(array_filter($row))) continue; // Skip empty rows
+            if (empty(array_filter($row, fn ($v) => trim((string) $v) !== ''))) continue;
 
+            // Samakan panjang kolom baris dengan header agar array_combine tidak crash
+            $row = array_slice(array_pad($row, $headerCount, null), 0, $headerCount);
             $data = array_combine($header, $row);
-            
+
             // Check mapping
-            $name = $data['nama'] ?? null;
-            $nisn = $data['nisn'] ?? null;
-            $className = $data['kelas'] ?? $data['class'] ?? null;
-            $rfidUid = $data['rfid_uid'] ?? null;
+            $name = isset($data['nama']) ? trim((string) $data['nama']) : ($data['name'] ?? null);
+            $nisn = isset($data['nisn']) ? trim((string) $data['nisn']) : null;
+            $className = isset($data['kelas']) ? trim((string) $data['kelas']) : (isset($data['class']) ? trim((string) $data['class']) : null);
+            $rfidUid = isset($data['rfid_uid']) ? trim((string) $data['rfid_uid']) : null;
             $parentWhatsapp = $data['whatsapp_ortu'] ?? $data['whatsapp'] ?? null;
 
             if (!$name || !$nisn || !$className) {
@@ -201,37 +799,45 @@ class DashboardController extends Controller
                 continue;
             }
 
-            // Clean data
-            $nisn = trim($nisn);
-            $rfidUid = $rfidUid ? trim($rfidUid) : null;
+            $rfidUid = ($rfidUid !== null && $rfidUid !== '') ? strtoupper($rfidUid) : null;
+            $existing = Student::where('nisn', $nisn)->first();
 
-            // Validate uniqueness
-            if (Student::where('nisn', $nisn)->exists()) {
-                $failed[] = "Baris $rowNum (NISN $nisn): NISN sudah terdaftar.";
-                continue;
+            // Pastikan RFID UID tidak bentrok dengan siswa lain (kecuali siswa dengan NISN ini sendiri)
+            if ($rfidUid) {
+                $rfidConflict = Student::where('rfid_uid', $rfidUid)
+                    ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
+                    ->exists();
+                if ($rfidConflict) {
+                    $failed[] = "Baris $rowNum (RFID $rfidUid): RFID UID sudah dipakai siswa lain.";
+                    continue;
+                }
             }
 
-            if ($rfidUid && Student::where('rfid_uid', $rfidUid)->exists()) {
-                $failed[] = "Baris $rowNum (RFID $rfidUid): RFID UID sudah terdaftar.";
-                continue;
-            }
-
-            Student::create([
-                'name' => trim($name),
+            $payload = [
+                'name' => $name,
                 'nisn' => $nisn,
-                'class_name' => trim($className),
+                'class_name' => $className,
                 'rfid_uid' => $rfidUid,
-                'parent_whatsapp' => $parentWhatsapp ? trim($parentWhatsapp) : null,
-            ]);
+                'parent_whatsapp' => $parentWhatsapp ? trim((string) $parentWhatsapp) : null,
+            ];
 
-            $imported++;
+            if ($existing) {
+                $existing->update($payload);
+                $updated++;
+            } else {
+                Student::create($payload);
+                $imported++;
+            }
         }
 
-        fclose($handle);
+        $parts = [];
+        if ($imported > 0) $parts[] = "$imported siswa baru ditambahkan";
+        if ($updated > 0) $parts[] = "$updated siswa diperbarui";
+        $summary = $parts ? implode(', ', $parts) . '.' : 'Tidak ada data yang diimpor.';
 
         return response()->json([
             'status' => 'success',
-            'message' => "$imported siswa berhasil diimpor.",
+            'message' => $summary,
             'failed' => $failed
         ]);
     }
@@ -266,45 +872,148 @@ class DashboardController extends Controller
 
     /**
      * POST /api/students/{student}/enroll-face
-     * Upload foto referensi wajah siswa untuk face recognition.
+     * Upload foto referensi wajah siswa untuk pose tertentu (front, left, right).
      */
     public function enrollFace(Request $request, \App\Models\Student $student)
     {
         $request->validate([
-            'photo' => 'required|image|mimes:jpeg,png,jpg|max:5120',
+            'pose'          => 'nullable|in:front,left,right',
+            'photo'         => 'required_without:captured_path|image|mimes:jpeg,png,jpg|max:5120',
+            'captured_path' => 'required_without:photo|string',
         ]);
 
-        $dir     = "faces/{$student->id}";
-        $oldPath = $student->reference_photo_path;
+        $pose   = $request->input('pose', 'front');
+        $dir    = "faces/{$student->id}";
+        $disk   = \Illuminate\Support\Facades\Storage::disk('public');
+        $photos = is_array($student->reference_photos) ? $student->reference_photos : [];
 
-        // Hapus foto lama jika ada
-        if ($oldPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($oldPath)) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+        // Migrate legacy single photo into 'front' slot if not yet tracked
+        if ($student->reference_photo_path && empty($photos['front'])) {
+            $photos['front'] = $student->reference_photo_path;
         }
 
-        // Simpan foto baru sebagai reference.jpg
-        $path = $request->file('photo')->storeAs($dir, 'reference.jpg', 'public');
+        $targetPath = "{$dir}/{$pose}.jpg";
 
-        $student->update(['reference_photo_path' => $path]);
+        if ($request->hasFile('photo')) {
+            if (!empty($photos[$pose]) && $photos[$pose] !== $targetPath && $disk->exists($photos[$pose])) {
+                $disk->delete($photos[$pose]);
+            }
+            $path = $request->file('photo')->storeAs($dir, "{$pose}.jpg", 'public');
+        } else {
+            $capturedPath = $request->input('captured_path');
+            if (!str_starts_with($capturedPath, 'enroll_temp/') || !$disk->exists($capturedPath)) {
+                return response()->json(['message' => 'Foto hasil tangkapan ESP32-CAM tidak ditemukan atau kedaluwarsa'], 422);
+            }
+            $disk->makeDirectory($dir);
+            $disk->put($targetPath, $disk->get($capturedPath));
+            $disk->delete($capturedPath);
+            $path = $targetPath;
+        }
+
+        $photos[$pose] = $path;
+        $primaryPath   = $photos['front'] ?? reset($photos) ?: null;
+
+        $student->update([
+            'reference_photos'     => $photos,
+            'reference_photo_path' => $primaryPath,
+        ]);
 
         return response()->json([
-            'message'               => 'Foto referensi wajah berhasil disimpan',
-            'student'               => $student->name,
-            'reference_photo_url'   => asset('storage/' . $path),
+            'message'             => "Foto referensi wajah ({$pose}) berhasil disimpan",
+            'student'             => $student->name,
+            'pose'                => $pose,
+            'reference_photos'    => $photos,
+            'reference_photo_url' => asset('storage/' . $path),
         ]);
     }
 
     /**
      * DELETE /api/students/{student}/enroll-face
-     * Hapus foto referensi wajah siswa.
+     * Hapus foto referensi wajah siswa (per pose atau seluruhnya).
      */
-    public function deleteEnrolledFace(\App\Models\Student $student)
+    public function deleteEnrolledFace(Request $request, \App\Models\Student $student)
     {
-        if ($student->reference_photo_path) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($student->reference_photo_path);
-            $student->update(['reference_photo_path' => null]);
+        $disk   = \Illuminate\Support\Facades\Storage::disk('public');
+        $pose   = $request->query('pose');
+        $photos = is_array($student->reference_photos) ? $student->reference_photos : [];
+
+        if ($pose && in_array($pose, ['front', 'left', 'right'], true)) {
+            if (!empty($photos[$pose]) && $disk->exists($photos[$pose])) {
+                $disk->delete($photos[$pose]);
+            }
+            unset($photos[$pose]);
+            $primaryPath = $photos['front'] ?? reset($photos) ?: null;
+
+            $student->update([
+                'reference_photos'     => empty($photos) ? null : $photos,
+                'reference_photo_path' => $primaryPath,
+            ]);
+
+            return response()->json([
+                'message'          => "Foto referensi ({$pose}) dihapus",
+                'reference_photos' => $photos,
+            ]);
         }
 
-        return response()->json(['message' => 'Foto referensi wajah dihapus']);
+        foreach ($student->getReferencePhotosList() as $path) {
+            if ($disk->exists($path)) {
+                $disk->delete($path);
+            }
+        }
+
+        $student->update([
+            'reference_photos'     => null,
+            'reference_photo_path' => null,
+        ]);
+
+        return response()->json(['message' => 'Semua foto referensi wajah dihapus']);
+    }
+
+    /**
+     * POST /api/students/enroll-cam-request
+     * Aktifkan mode tangkap foto enroll pada perangkat ESP32-CAM selama 60 detik.
+     */
+    public function requestCamCapture(Request $request)
+    {
+        $request->validate(['device_id' => 'required|exists:devices,id']);
+        $deviceId = $request->input('device_id');
+
+        \Illuminate\Support\Facades\Cache::forget("last_cam_capture_{$deviceId}");
+        \Illuminate\Support\Facades\Cache::put("enroll_capture_mode_{$deviceId}", true, 60);
+
+        return response()->json(['message' => 'Menunggu foto dari ESP32-CAM...']);
+    }
+
+    /**
+     * POST /api/students/register-card-request
+     * Aktifkan mode daftar kartu RFID pada perangkat selama 60 detik
+     * agar tap kartu tidak mencatat absensi & memberi feedback interaktif di LCD.
+     */
+    public function requestCardScan(Request $request)
+    {
+        $request->validate(['device_id' => 'required|exists:devices,id']);
+        $deviceId = $request->input('device_id');
+
+        \Illuminate\Support\Facades\Cache::forget("last_scanned_rfid_{$deviceId}");
+        \Illuminate\Support\Facades\Cache::forget('last_scanned_rfid');
+        \Illuminate\Support\Facades\Cache::put("register_card_mode_{$deviceId}", true, 60);
+
+        return response()->json(['message' => 'Menunggu tap kartu untuk pendaftaran...']);
+    }
+
+    /**
+     * GET /api/students/enroll-cam-latest
+     * Ambil foto terbaru yang ditangkap oleh ESP32-CAM untuk enroll.
+     */
+    public function getLatestCamCapture(Request $request)
+    {
+        $deviceId = $request->query('device_id');
+        if (!$deviceId) {
+            return response()->json(['capture' => null]);
+        }
+
+        return response()->json([
+            'capture' => \Illuminate\Support\Facades\Cache::get("last_cam_capture_{$deviceId}"),
+        ]);
     }
 }

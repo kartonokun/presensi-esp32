@@ -11,12 +11,18 @@ class Attendance extends Model
         'device_id',
         'type',
         'status',
+        'source',
+        'officer_name',
+        'notes',
+        'actual_checkout_at',
+        'updated_by',
         'scanned_at',
         'photo_path',
     ];
 
     protected $casts = [
         'scanned_at' => 'datetime',
+        'actual_checkout_at' => 'datetime',
     ];
 
     protected $appends = ['photo_url'];

@@ -29,15 +29,17 @@ class AiController extends Controller
             ]);
         }
 
-        // Try to get cached recommendation created in the last 15 minutes
-        $latest = AiRecommendation::orderBy('generated_at', 'desc')->first();
-        
+        // Try to get cached valid recommendation created in the last 15 minutes
+        $latest = AiRecommendation::where('recommendation', 'not like', '⚠️%')
+            ->orderBy('generated_at', 'desc')
+            ->first();
+
         if ($latest && $latest->generated_at->diffInMinutes(Carbon::now()) < 15 && !$request->has('force')) {
             return response()->json([
-                'status' => 'success',
+                'status'         => 'success',
                 'recommendation' => $latest->recommendation,
-                'insights' => $latest->raw_data['insights'] ?? [],
-                'cached' => true
+                'insights'       => $latest->raw_data['insights'] ?? [],
+                'cached'         => true,
             ]);
         }
 
@@ -91,20 +93,22 @@ class AiController extends Controller
 
             $recommendation = $this->generateRecommendationForPayload($payload);
 
-            // Save recommendation to database
-            AiRecommendation::create([
-                'category' => 'attendance_analysis',
-                'recommendation' => $recommendation,
-                'raw_data' => [
-                    'payload' => $payload,
-                    'insights' => [
-                        'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
-                        'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
-                        'needs_attention' => count($studentsAtRisk),
-                    ]
-                ],
-                'generated_at' => Carbon::now(),
-            ]);
+            // Only persist valid AI recommendations (never cache error/disabled notices)
+            if (!str_starts_with($recommendation, '⚠️')) {
+                AiRecommendation::create([
+                    'category'       => 'attendance_analysis',
+                    'recommendation' => $recommendation,
+                    'raw_data'       => [
+                        'payload'  => $payload,
+                        'insights' => [
+                            'low_attendance'  => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
+                            'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
+                            'needs_attention' => count($studentsAtRisk),
+                        ],
+                    ],
+                    'generated_at'   => Carbon::now(),
+                ]);
+            }
 
             return [
                 'status'         => 'success',

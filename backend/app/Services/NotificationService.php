@@ -12,7 +12,12 @@ class NotificationService
      */
     public function sendWhatsApp(string $phoneNumber, string $message): bool
     {
-        $provider = config('services.whatsapp.provider', 'fonnte');
+        if (\App\Models\Setting::get('whatsapp_enabled', '1') === '0') {
+            Log::info('WhatsApp integration is turned OFF. Skipping.');
+            return false;
+        }
+
+        $provider = \App\Models\Setting::get('wa_provider') ?? config('services.whatsapp.provider', 'fonnte');
 
         if ($provider === 'official') {
             return $this->sendViaWaOfficial($phoneNumber, $message);
@@ -31,17 +36,24 @@ class NotificationService
             return false;
         }
 
+        $cleanPhone = preg_replace('/[^0-9]/', '', $phoneNumber);
+        if (!$cleanPhone) {
+            Log::warning('Invalid phone number for Fonnte.', ['phone' => $phoneNumber]);
+            return false;
+        }
+
         try {
-            $response = Http::withHeaders([
+            $response = Http::timeout(15)->withHeaders([
                 'Authorization' => $token,
             ])->post('https://api.fonnte.com/send', [
-                'target'  => $phoneNumber,
-                'message' => $message,
+                'target'      => $cleanPhone,
+                'message'     => $message,
                 'countryCode' => '62',
             ]);
 
-            if (!$response->ok()) {
-                Log::error('Fonnte API error', ['response' => $response->body()]);
+            $body = $response->json();
+            if (!$response->ok() || (is_array($body) && ($body['status'] ?? true) === false)) {
+                Log::error('Fonnte API error', ['status' => $response->status(), 'response' => $response->body()]);
                 return false;
             }
 
@@ -96,6 +108,11 @@ class NotificationService
      */
     public function sendTelegram(string $chatId, string $message): bool
     {
+        if (\App\Models\Setting::get('telegram_enabled', '1') === '0') {
+            Log::info('Telegram integration is turned OFF. Skipping.');
+            return false;
+        }
+
         // Prioritize DB settings, fallback to config/env
         $token = \App\Models\Setting::get('telegram_bot_token') ?? config('services.telegram.bot_token');
 

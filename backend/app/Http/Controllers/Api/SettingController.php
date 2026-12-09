@@ -38,6 +38,7 @@ class SettingController extends Controller
         }
 
         \Illuminate\Support\Facades\Cache::forget('app.settings');
+        \Illuminate\Support\Facades\Cache::forget('app_settings_scan');
         \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
 
         return response()->json(['message' => 'Pengaturan berhasil diperbarui']);
@@ -89,6 +90,15 @@ class SettingController extends Controller
         ['key' => 'face_recognition_threshold', 'label' => 'Threshold Confidence (%)', 'group' => 'face', 'secret' => false, 'desc' => 'Minimal kepercayaan kecocokan wajah (0-100). Default: 80. Semakin tinggi semakin ketat.'],
     ];
 
+    private const GROUP_TOGGLE_KEYS = [
+        'whatsapp' => ['key' => 'whatsapp_enabled', 'default' => '1'],
+        'telegram' => ['key' => 'telegram_enabled', 'default' => '1'],
+        'ai'       => ['key' => 'ai_api_enabled',   'default' => '1'],
+        'email'    => ['key' => 'email_enabled',    'default' => '1'],
+        'security' => ['key' => 'security_enabled', 'default' => '1'],
+        'face'     => ['key' => 'face_recognition_enabled', 'default' => '0'],
+    ];
+
     /**
      * GET /api/settings/api-keys
      * Returns masked values (safe for frontend).
@@ -98,23 +108,57 @@ class SettingController extends Controller
         $result = [];
         foreach (self::API_KEYS as $field) {
             $isSecret = $field['secret'] ?? true;
+            $toggleDef = self::GROUP_TOGGLE_KEYS[$field['group']] ?? null;
+            $groupEnabled = $toggleDef
+                ? Setting::get($toggleDef['key'], $toggleDef['default']) === '1'
+                : true;
+
             $result[$field['key']] = [
-                'label'     => $field['label'],
-                'group'     => $field['group'],
-                'desc'      => $field['desc'] ?? '',
-                'type'      => $field['type'] ?? 'text',
-                'options'   => $field['options'] ?? null,
-                'provider'  => $field['provider'] ?? null,
-                'is_secret' => $isSecret,
-                'is_set'    => (bool) Setting::where('key', $field['key'])->whereNotNull('value')->exists(),
+                'label'         => $field['label'],
+                'group'         => $field['group'],
+                'group_enabled' => $groupEnabled,
+                'desc'          => $field['desc'] ?? '',
+                'type'          => $field['type'] ?? 'text',
+                'options'       => $field['options'] ?? null,
+                'provider'      => $field['provider'] ?? null,
+                'is_secret'     => $isSecret,
+                'is_set'        => (bool) Setting::where('key', $field['key'])->whereNotNull('value')->exists(),
                 // For secret fields: return masked value. For non-secret: return plain value.
-                'masked'    => $isSecret
+                'masked'        => $isSecret
                     ? Setting::masked($field['key'])
                     : Setting::get($field['key']),
             ];
         }
 
         return response()->json($result);
+    }
+
+    /**
+     * POST /api/settings/toggle-group
+     * Aktifkan atau nonaktifkan satu grup integrasi API Key (ON / OFF).
+     */
+    public function toggleApiKeyGroup(Request $request)
+    {
+        $validated = $request->validate([
+            'group'   => 'required|in:whatsapp,telegram,ai,email,security,face',
+            'enabled' => 'required|boolean',
+        ]);
+
+        $group = $validated['group'];
+        $enabled = (bool) $validated['enabled'];
+        $toggleDef = self::GROUP_TOGGLE_KEYS[$group];
+
+        Setting::set($toggleDef['key'], $enabled ? '1' : '0', false);
+
+        \Illuminate\Support\Facades\Cache::forget('app.settings');
+        \Illuminate\Support\Facades\Cache::forget('app_settings_scan');
+        \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
+
+        return response()->json([
+            'group'   => $group,
+            'enabled' => $enabled,
+            'message' => 'Integrasi ' . strtoupper($group) . ($enabled ? ' diaktifkan (ON).' : ' dinonaktifkan (OFF).'),
+        ]);
     }
 
     /**
@@ -141,6 +185,8 @@ class SettingController extends Controller
 
         // Invalidate the settings cache so AppServiceProvider picks up new values on next request
         \Illuminate\Support\Facades\Cache::forget('app.settings');
+        \Illuminate\Support\Facades\Cache::forget('app_settings_scan');
+        \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
 
         return response()->json(['message' => 'Kunci API berhasil disimpan dan dienkripsi.']);
     }
@@ -151,10 +197,169 @@ class SettingController extends Controller
      */
     public function publicConfig()
     {
+        $securityEnabled = Setting::get('security_enabled', '1') === '1';
+
         return response()->json([
             'school_name'      => Setting::get('school_name', 'Sistem Absensi'),
-            'captcha_provider' => Setting::get('captcha_provider', 'none'),
-            'captcha_site_key' => Setting::get('captcha_site_key', ''),
+            'captcha_provider' => $securityEnabled ? Setting::get('captcha_provider', 'none') : 'none',
+            'captcha_site_key' => $securityEnabled ? Setting::get('captcha_site_key', '') : '',
         ]);
+    }
+
+    /**
+     * POST /api/settings/test-connection
+     * Menguji koneksi API per grup integrasi menggunakan kunci yang tersimpan.
+     */
+    public function testApiKeyConnection(Request $request)
+    {
+        $validated = $request->validate([
+            'group' => 'required|in:whatsapp,telegram,ai,email,security,face',
+        ]);
+        $group = $validated['group'];
+
+        try {
+            if ($group === 'whatsapp') {
+                $provider = Setting::get('wa_provider') ?? config('services.whatsapp.provider', 'fonnte');
+                if ($provider === 'official') {
+                    $token = Setting::get('wa_official_token');
+                    $phoneId = Setting::get('wa_official_phone_id');
+                    if (!$token || !$phoneId) {
+                        return response()->json(['ok' => false, 'message' => 'WA Cloud API Token atau Phone Number ID belum diisi.'], 422);
+                    }
+                    $res = \Illuminate\Support\Facades\Http::timeout(10)->withToken($token)
+                        ->get("https://graph.facebook.com/v19.0/{$phoneId}");
+                    if ($res->ok()) {
+                        $name = $res->json('verified_name') ?? $res->json('display_phone_number') ?? 'Meta Cloud API';
+                        return response()->json(['ok' => true, 'message' => "Terhubung ke WhatsApp Official ({$name})."]);
+                    }
+                    return response()->json(['ok' => false, 'message' => 'Gagal terhubung ke Meta Cloud API: HTTP ' . $res->status()], 422);
+                }
+
+                $token = Setting::get('fonnte_token') ?? config('services.fonnte.token');
+                if (!$token) {
+                    return response()->json(['ok' => false, 'message' => 'Fonnte Token belum disimpan.'], 422);
+                }
+                $res = \Illuminate\Support\Facades\Http::timeout(10)
+                    ->withHeaders(['Authorization' => $token])
+                    ->post('https://api.fonnte.com/device');
+                $body = $res->json();
+                if ($res->ok() && is_array($body) && ($body['status'] ?? false) === true) {
+                    $deviceStatus = $body['device_status'] ?? 'connected';
+                    $deviceNum = $body['device'] ?? '';
+                    return response()->json([
+                        'ok'      => true,
+                        'message' => "Fonnte terhubung! Device {$deviceNum} ({$deviceStatus}).",
+                    ]);
+                }
+                $reason = is_array($body) ? ($body['reason'] ?? 'Token tidak valid / perangkat belum terhubung') : ('HTTP ' . $res->status());
+                return response()->json(['ok' => false, 'message' => "Fonnte gagal: {$reason}"], 422);
+            }
+
+            if ($group === 'telegram') {
+                $token = Setting::get('telegram_bot_token');
+                if (!$token) {
+                    return response()->json(['ok' => false, 'message' => 'Telegram Bot Token belum disimpan.'], 422);
+                }
+                $res = \Illuminate\Support\Facades\Http::timeout(10)
+                    ->get("https://api.telegram.org/bot{$token}/getMe");
+                if ($res->ok() && $res->json('ok')) {
+                    $username = $res->json('result.username') ?? 'Bot';
+                    return response()->json(['ok' => true, 'message' => "Telegram Bot @{$username} aktif & terhubung."]);
+                }
+                return response()->json(['ok' => false, 'message' => 'Token Bot Telegram tidak valid.'], 422);
+            }
+
+            if ($group === 'ai') {
+                $geminiKey = Setting::get('gemini_api_key');
+                $openRouterKey = Setting::get('openrouter_api_key');
+                if (!$geminiKey && !$openRouterKey) {
+                    return response()->json(['ok' => false, 'message' => 'Gemini API Key / OpenRouter API Key belum disimpan.'], 422);
+                }
+                if ($geminiKey) {
+                    $res = \Illuminate\Support\Facades\Http::timeout(10)
+                        ->get("https://generativelanguage.googleapis.com/v1beta/models?key={$geminiKey}");
+                    if ($res->ok()) {
+                        return response()->json(['ok' => true, 'message' => 'Gemini AI API Key valid & terhubung.']);
+                    }
+                    if (!$openRouterKey) {
+                        return response()->json(['ok' => false, 'message' => 'Gemini API Key ditolak (HTTP ' . $res->status() . ').'], 422);
+                    }
+                }
+                $resOr = \Illuminate\Support\Facades\Http::timeout(10)->withToken($openRouterKey)
+                    ->get('https://openrouter.ai/api/v1/auth/key');
+                if ($resOr->ok()) {
+                    return response()->json(['ok' => true, 'message' => 'OpenRouter AI API Key valid & terhubung.']);
+                }
+                return response()->json(['ok' => false, 'message' => 'API Key AI tidak valid.'], 422);
+            }
+
+            if ($group === 'face') {
+                $provider = Setting::get('face_recognition_provider', 'facepp');
+                if ($provider === 'luxand') {
+                    $token = Setting::get('luxand_api_token');
+                    if (!$token) {
+                        return response()->json(['ok' => false, 'message' => 'Luxand API Token belum disimpan.'], 422);
+                    }
+                    $res = \Illuminate\Support\Facades\Http::timeout(10)->withHeaders(['token' => $token])
+                        ->get('https://api.luxand.cloud/subject');
+                    if ($res->ok()) {
+                        return response()->json(['ok' => true, 'message' => 'Luxand Face Recognition terhubung.']);
+                    }
+                    return response()->json(['ok' => false, 'message' => 'Luxand Token tidak valid (HTTP ' . $res->status() . ').'], 422);
+                }
+
+                $apiKey = Setting::get('face_recognition_api_key');
+                $apiSecret = Setting::get('face_recognition_api_secret');
+                if (!$apiKey || !$apiSecret) {
+                    return response()->json(['ok' => false, 'message' => 'Face++ API Key atau API Secret belum disimpan.'], 422);
+                }
+                $res = \Illuminate\Support\Facades\Http::timeout(10)->asForm()
+                    ->post('https://api-us.faceplusplus.com/facepp/v3/detect', [
+                        'api_key'    => $apiKey,
+                        'api_secret' => $apiSecret,
+                    ]);
+                $errMsg = (string) $res->json('error_message');
+                if (str_contains($errMsg, 'AUTHENTICATION_ERROR')) {
+                    return response()->json(['ok' => false, 'message' => 'Face++ API Key / Secret salah.'], 422);
+                }
+                return response()->json(['ok' => true, 'message' => 'Kredensial Face++ valid & server merespons.']);
+            }
+
+            if ($group === 'email') {
+                $provider = Setting::get('mail_provider', 'smtp');
+                if ($provider === 'resend') {
+                    $key = Setting::get('resend_api_key');
+                    if (!$key) {
+                        return response()->json(['ok' => false, 'message' => 'Resend API Key belum disimpan.'], 422);
+                    }
+                    $res = \Illuminate\Support\Facades\Http::timeout(10)->withToken($key)->get('https://api.resend.com/domains');
+                    return $res->ok()
+                        ? response()->json(['ok' => true, 'message' => 'Resend API Key valid & terhubung.'])
+                        : response()->json(['ok' => false, 'message' => 'Resend API Key tidak valid.'], 422);
+                }
+
+                $host = Setting::get('mail_host');
+                $port = (int) Setting::get('mail_port', 587);
+                if (!$host) {
+                    return response()->json(['ok' => false, 'message' => 'SMTP Host belum diisi.'], 422);
+                }
+                $fp = @fsockopen($host, $port, $errno, $errstr, 5);
+                if ($fp) {
+                    fclose($fp);
+                    return response()->json(['ok' => true, 'message' => "SMTP {$host}:{$port} dapat dijangkau."]);
+                }
+                return response()->json(['ok' => false, 'message' => "Gagal koneksi SMTP {$host}:{$port} ({$errstr})."], 422);
+            }
+
+            // security
+            $site = Setting::get('captcha_site_key');
+            $secret = Setting::get('captcha_secret_key');
+            if (!$site || !$secret) {
+                return response()->json(['ok' => false, 'message' => 'Site Key atau Secret Key CAPTCHA belum diisi.'], 422);
+            }
+            return response()->json(['ok' => true, 'message' => 'Konfigurasi CAPTCHA lengkap & tersimpan.']);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'message' => 'Error koneksi: ' . $e->getMessage()], 422);
+        }
     }
 }
