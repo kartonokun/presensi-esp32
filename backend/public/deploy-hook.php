@@ -110,6 +110,7 @@ try {
     $artisanResults['config_cache'] = trim($kernel->output());
 
     // Note: route:cache skips/fails when Closure routes exist in api.php/web.php, so ensure no stale route cache remains
+    @unlink($rootDir . '/bootstrap/cache/routes-v7.php');
     $kernel->call('route:clear');
     $artisanResults['route_clear'] = trim($kernel->output());
 } catch (Throwable $e) {

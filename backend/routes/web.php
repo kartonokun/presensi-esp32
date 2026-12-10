@@ -1,17 +1,17 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Serve public storage files cleanly even when cPanel disables PHP symlink()
 Route::get('/storage/{path}', function (string $path) {
-    $baseDir = realpath(storage_path('app/public'));
-    $fullPath = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . ltrim($path, '/\\')) : false;
+    $cleanPath = ltrim(str_replace(['..', '\\'], ['', '/'], $path), '/');
 
-    if (!$baseDir || !$fullPath || !str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) || !is_file($fullPath)) {
+    if ($cleanPath === '' || !Storage::disk('public')->exists($cleanPath)) {
         abort(404);
     }
 
-    return response()->file($fullPath, [
+    return Storage::disk('public')->response($cleanPath, null, [
         'Cache-Control' => 'public, max-age=86400',
     ]);
 })->where('path', '.*');
