@@ -94,6 +94,13 @@ try {
     $kernel->call('migrate', ['--force' => true]);
     $artisanResults['migrate'] = trim($kernel->output());
 
+    if (App\Models\User::count() === 0) {
+        $kernel->call('db:seed', ['--force' => true]);
+        $artisanResults['db_seed'] = trim($kernel->output());
+    } else {
+        $artisanResults['db_seed'] = 'skipped (users already exist)';
+    }
+
     $publicStorage = $rootDir . '/public/storage';
     if (!file_exists($publicStorage) && function_exists('symlink')) {
         @symlink($rootDir . '/storage/app/public', $publicStorage);
