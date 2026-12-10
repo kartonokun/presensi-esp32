@@ -91,8 +91,10 @@ class AttendanceController extends Controller
         $timezone      = $settings['timezone'];
         $now           = Carbon::now($timezone);
         $today         = Carbon::today($timezone);
-        $timeIn        = Carbon::createFromFormat('H:i', $settings['time_in'], $timezone);
-        $timeOut       = Carbon::createFromFormat('H:i', $settings['time_out'], $timezone);
+        $timeInStr     = substr(trim((string) $settings['time_in']), 0, 5) ?: '07:00';
+        $timeOutStr    = substr(trim((string) $settings['time_out']), 0, 5) ?: '15:00';
+        $timeIn        = Carbon::createFromFormat('H:i', $timeInStr, $timezone);
+        $timeOut       = Carbon::createFromFormat('H:i', $timeOutStr, $timezone);
         $lateTolerance = $settings['late_tolerance'];
 
         // ── Tentukan tipe (in/out) ────────────────────────────────────────────
