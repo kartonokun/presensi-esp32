@@ -104,7 +104,7 @@ jobs:
             php artisan migrate --force
             php artisan storage:link || true
             php artisan config:cache
-            php artisan route:cache
+            php artisan route:clear
 
       # Opsi 2 (Jika cPanel tanpa SSH): Upload 1 file deploy.zip + deploy-hook.php via FTPS, lalu auto-extract via HTTP
       - name: Upload deploy.zip via FTPS (Fallback without SSH)
