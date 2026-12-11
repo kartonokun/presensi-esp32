@@ -45,6 +45,20 @@ class GeminiService
         return "⚠️ Analisis AI tidak tersedia. Silakan konfigurasi Gemini API Key atau OpenRouter API Key di menu Pengaturan > Tab API Keys untuk mengaktifkan fitur Analitik AI.";
     }
 
+    public function generateEvaluationNarrative(string $prompt): ?string
+    {
+        if (\App\Models\Setting::get('ai_enabled', '0') !== '1' || \App\Models\Setting::get('ai_api_enabled', '1') === '0') {
+            return null;
+        }
+
+        $geminiResult = $this->tryGemini($prompt);
+        if ($geminiResult !== null) {
+            return $geminiResult;
+        }
+
+        return $this->tryOpenRouter($prompt);
+    }
+
     private function tryGemini(string $prompt): ?string
     {
         // Prioritize DB settings, fallback to config/env

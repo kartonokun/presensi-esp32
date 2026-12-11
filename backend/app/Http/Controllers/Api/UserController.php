@@ -18,15 +18,20 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6',
+            'name'           => 'required|string|max:255',
+            'email'          => 'required|string|email|max:255|unique:users',
+            'password'       => 'required|string|min:6',
+            'role'           => ['nullable', Rule::in(User::ROLES)],
+            'assigned_class' => 'nullable|string|max:64',
         ]);
 
+        $role = $validated['role'] ?? 'admin';
         $user = User::create([
-            'name'     => $validated['name'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
+            'name'           => $validated['name'],
+            'email'          => $validated['email'],
+            'password'       => Hash::make($validated['password']),
+            'role'           => $role,
+            'assigned_class' => $role === 'wali_kelas' ? ($validated['assigned_class'] ?? null) : null,
         ]);
 
         return response()->json([
@@ -41,13 +46,21 @@ class UserController extends Controller
         $user = User::findOrFail($id);
 
         $validated = $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'password' => 'nullable|string|min:6',
+            'name'           => 'required|string|max:255',
+            'email'          => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'password'       => 'nullable|string|min:6',
+            'role'           => ['nullable', Rule::in(User::ROLES)],
+            'assigned_class' => 'nullable|string|max:64',
         ]);
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        if (!empty($validated['role'])) {
+            $user->role = $validated['role'];
+        }
+        $user->assigned_class = ($user->role === 'wali_kelas')
+            ? ($validated['assigned_class'] ?? $user->assigned_class)
+            : null;
 
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);

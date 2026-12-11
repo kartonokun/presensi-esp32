@@ -9,6 +9,7 @@ import AttendancePage from './pages/AttendancePage';
 import StudentsPage from './pages/StudentsPage';
 import AiAnalyticsPage from './pages/AiAnalyticsPage';
 import ManualAttendancePage from './pages/ManualAttendancePage';
+import EvaluationPage from './pages/EvaluationPage';
 import MessageLogsPage from './pages/MessageLogsPage';
 import StorageManagementPage from './pages/StorageManagementPage';
 import DevicesPage from './pages/DevicesPage';
@@ -184,6 +185,11 @@ function AppRoutes() {
       <Route path="/students" element={<ProtectedRoute title="Manajemen Siswa"><StudentsPage /></ProtectedRoute>} />
       <Route path="/ai-analytics" element={<ProtectedRoute title="Analitik AI"><AiAnalyticsPage /></ProtectedRoute>} />
       <Route path="/manual-attendance" element={<ProtectedRoute title="Presensi Manual"><ManualAttendancePage /></ProtectedRoute>} />
+      <Route path="/evaluation" element={<Navigate to="/evaluation/monthly" replace />} />
+      <Route path="/evaluation/monthly" element={<ProtectedRoute title="Evaluasi Kehadiran Bulanan"><EvaluationPage periodType="monthly" /></ProtectedRoute>} />
+      <Route path="/evaluation/quarterly" element={<ProtectedRoute title="Evaluasi Kehadiran Triwulan"><EvaluationPage periodType="quarterly" /></ProtectedRoute>} />
+      <Route path="/evaluation/semester" element={<ProtectedRoute title="Evaluasi Kehadiran Semester"><EvaluationPage periodType="semester" /></ProtectedRoute>} />
+      <Route path="/evaluation/yearly" element={<ProtectedRoute title="Evaluasi Kehadiran Tahunan"><EvaluationPage periodType="yearly" /></ProtectedRoute>} />
       <Route path="/message-logs" element={<ProtectedRoute title="Log Pengiriman Pesan"><MessageLogsPage /></ProtectedRoute>} />
       <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><DevicesPage /></ProtectedRoute>} />
       <Route path="/storage" element={<ProtectedRoute title="Manajemen Storage"><StorageManagementPage /></ProtectedRoute>} />

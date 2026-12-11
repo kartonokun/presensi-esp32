@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\AttendanceLogController;
 use App\Http\Controllers\Api\ManualAttendanceController;
+use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\MessageLogController;
 use App\Http\Controllers\Api\StorageController;
 
@@ -67,6 +68,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/manual-attendance/export', [ManualAttendanceController::class, 'export']);
     Route::post('/manual-attendance/correct', [ManualAttendanceController::class, 'correct']);
     Route::post('/manual-attendance/mass', [ManualAttendanceController::class, 'massUpdate']);
+    // Evaluasi Kehadiran & Tindak Lanjut & Hari Libur
+    Route::get('/evaluations', [EvaluationController::class, 'index']);
+    Route::get('/evaluations/export', [EvaluationController::class, 'export']);
+    Route::get('/evaluations/students/{student}', [EvaluationController::class, 'studentDetail']);
+    Route::get('/evaluations/follow-ups', [EvaluationController::class, 'followUps']);
+    Route::post('/evaluations/follow-ups', [EvaluationController::class, 'storeFollowUp']);
+    Route::put('/evaluations/follow-ups/{followUp}', [EvaluationController::class, 'updateFollowUp']);
+    Route::get('/evaluations/config', [EvaluationController::class, 'getConfig']);
+    Route::post('/evaluations/config', [EvaluationController::class, 'updateConfig']);
+    Route::post('/evaluations/ai-analysis', [EvaluationController::class, 'aiAnalysis']);
+    Route::get('/holidays', [EvaluationController::class, 'holidays']);
+    Route::post('/holidays', [EvaluationController::class, 'storeHoliday']);
+    Route::delete('/holidays/{holiday}', [EvaluationController::class, 'destroyHoliday']);
     Route::get('/message-logs', [MessageLogController::class, 'index']);
     Route::get('/storage', [StorageController::class, 'index']);
     Route::post('/storage/cleanup', [StorageController::class, 'cleanup']);

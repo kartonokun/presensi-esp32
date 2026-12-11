@@ -13,11 +13,25 @@ export default function UsersPage() {
   const { addToast } = useToast();
   const { user: currentUser } = useAuth();
 
+  const ROLE_LABELS = {
+    admin: 'Administrator',
+    kepala_sekolah: 'Kepala Sekolah',
+    wali_kelas: 'Wali Kelas',
+    guru_bk: 'Guru BK',
+  };
+
+  const ROLE_BADGE_CLASSES = {
+    admin: 'bg-blue-100 border-blue-600 text-blue-800',
+    kepala_sekolah: 'bg-purple-100 border-purple-600 text-purple-800',
+    wali_kelas: 'bg-amber-100 border-amber-600 text-amber-800',
+    guru_bk: 'bg-emerald-100 border-emerald-600 text-emerald-800',
+  };
+
   const [formModal, setFormModal] = useState({
     isOpen: false,
     mode: 'add',
     userId: null,
-    formData: { name: '', email: '', password: '' }
+    formData: { name: '', email: '', password: '', role: 'admin', assigned_class: '' }
   });
 
   const fetchUsers = async () => {
@@ -40,7 +54,7 @@ export default function UsersPage() {
       isOpen: true,
       mode: 'add',
       userId: null,
-      formData: { name: '', email: '', password: '' }
+      formData: { name: '', email: '', password: '', role: 'admin', assigned_class: '' }
     });
   };
 
@@ -49,7 +63,13 @@ export default function UsersPage() {
       isOpen: true,
       mode: 'edit',
       userId: user.id,
-      formData: { name: user.name, email: user.email, password: '' }
+      formData: {
+        name: user.name,
+        email: user.email,
+        password: '',
+        role: user.role || 'admin',
+        assigned_class: user.assigned_class || '',
+      }
     });
   };
 
@@ -169,7 +189,10 @@ export default function UsersPage() {
                   </div>
                   <div className="text-xs font-semibold text-gray-600 break-all mt-0.5">{u.email}</div>
                 </div>
-                <span className="nb-badge bg-blue-100 border-blue-600 text-blue-800 flex-shrink-0">Admin</span>
+                <span className={`nb-badge flex-shrink-0 ${ROLE_BADGE_CLASSES[u.role || 'admin'] || ROLE_BADGE_CLASSES.admin}`}>
+                  {ROLE_LABELS[u.role || 'admin'] || 'Administrator'}
+                  {u.role === 'wali_kelas' && u.assigned_class ? ` (${u.assigned_class})` : ''}
+                </span>
               </div>
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-black/10">
                 <button onClick={() => openEditModal(u)} className="nb-btn nb-btn-white nb-btn-xs">
@@ -216,7 +239,10 @@ export default function UsersPage() {
                     </td>
                     <td className="p-4 text-sm font-semibold text-gray-600 break-all">{u.email}</td>
                     <td className="p-4 text-center">
-                      <span className="nb-badge bg-blue-100 border-blue-600 text-blue-800">Admin</span>
+                      <span className={`nb-badge ${ROLE_BADGE_CLASSES[u.role || 'admin'] || ROLE_BADGE_CLASSES.admin}`}>
+                        {ROLE_LABELS[u.role || 'admin'] || 'Administrator'}
+                        {u.role === 'wali_kelas' && u.assigned_class ? ` · ${u.assigned_class}` : ''}
+                      </span>
                     </td>
                     <td className="p-4">
                       <div className="flex items-center justify-center gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
@@ -282,6 +308,36 @@ export default function UsersPage() {
                   placeholder="admin@sekolah.id"
                 />
               </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Hak Akses / Peran</label>
+                <select
+                  name="role"
+                  value={formModal.formData.role}
+                  onChange={handleFormChange}
+                  className="nb-input"
+                >
+                  <option value="admin">Administrator</option>
+                  <option value="kepala_sekolah">Kepala Sekolah</option>
+                  <option value="wali_kelas">Wali Kelas</option>
+                  <option value="guru_bk">Guru BK</option>
+                </select>
+              </div>
+
+              {formModal.formData.role === 'wali_kelas' && (
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Kelas Binaan (Wali Kelas)</label>
+                  <input
+                    type="text"
+                    name="assigned_class"
+                    value={formModal.formData.assigned_class}
+                    onChange={handleFormChange}
+                    required
+                    className="nb-input"
+                    placeholder="Contoh: XI TKJ 1"
+                  />
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">

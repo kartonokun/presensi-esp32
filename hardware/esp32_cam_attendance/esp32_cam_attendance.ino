@@ -92,8 +92,9 @@
 // --- KONFIGURASI WIFI & SERVER ---
 const char *ssid = "15";
 const char *password = "Kartono@";
-const char *serverUrl = "https://presensi-smkn3pdg.kartono.my.id/api/attendance/scan";
-const char *deviceToken = "T2x0nlCLZkcv2vIkMsCES1ZfF3TDchWT";
+const char *serverUrl =
+    "https://presensi-smkn3pdg.kartono.my.id/api/attendance/scan";
+const char *deviceToken = "DONwlOgrT8ILI1gI168Uc5YCqrdjiHWi";
 const char *heartbeatUrl =
     "https://presensi-smkn3pdg.kartono.my.id/api/devices/online-by-token";
 
@@ -108,8 +109,9 @@ bool beginHttpRequest(HTTPClient &http, WiFiClientSecure &secureClient,
 
 // --- HEARTBEAT ---
 unsigned long lastHeartbeat = 0;
-const unsigned long HEARTBEAT_INTERVAL = 60000;       // 60 detik saat online
-const unsigned long HEARTBEAT_RETRY_INTERVAL = 10000; // 10 detik saat server terputus
+const unsigned long HEARTBEAT_INTERVAL = 60000; // 60 detik saat online
+const unsigned long HEARTBEAT_RETRY_INTERVAL =
+    10000; // 10 detik saat server terputus
 bool serverOnline = false;
 
 // --- PINOUT KAMERA (AI-THINKER) ---
@@ -409,7 +411,8 @@ String extractHost(const char *url) {
   int schemeEnd = s.indexOf("://");
   int start = (schemeEnd >= 0) ? schemeEnd + 3 : 0;
   int slash = s.indexOf('/', start);
-  String hostPort = (slash >= 0) ? s.substring(start, slash) : s.substring(start);
+  String hostPort =
+      (slash >= 0) ? s.substring(start, slash) : s.substring(start);
   int colon = hostPort.indexOf(':');
   String host = (colon >= 0) ? hostPort.substring(0, colon) : hostPort;
   if (host.length() > 16)

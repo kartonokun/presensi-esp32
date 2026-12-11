@@ -1,14 +1,24 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, ClipboardList, ClipboardCheck, MessageSquareText, Brain, Settings, Wifi, Shield, HardDrive, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { LayoutDashboard, Users, ClipboardList, ClipboardCheck, MessageSquareText, Brain, Settings, Wifi, Shield, HardDrive, ChartNoAxesCombined, ChevronDown, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
-const navItems = [
+const navBeforeEval = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/attendance', icon: ClipboardList, label: 'Data Absensi' },
   { to: '/students', icon: Users, label: 'Data Siswa' },
-  { to: '/ai-analytics', icon: Brain, label: 'Analitik AI' },
   { to: '/manual-attendance', icon: ClipboardCheck, label: 'Presensi Manual' },
+];
+
+const evalSubItems = [
+  { to: '/evaluation/monthly', label: 'Evaluasi Bulanan' },
+  { to: '/evaluation/quarterly', label: 'Evaluasi Triwulan' },
+  { to: '/evaluation/semester', label: 'Evaluasi Semester' },
+  { to: '/evaluation/yearly', label: 'Evaluasi Tahunan' },
+];
+
+const navAfterEval = [
+  { to: '/ai-analytics', icon: Brain, label: 'Analitik AI' },
   { to: '/message-logs', icon: MessageSquareText, label: 'Log Pengiriman Pesan' },
 ];
 
@@ -41,6 +51,13 @@ function NavItem({ to, icon: Icon, label, onClick }) {
 
 export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const { user } = useAuth();
+  const location = useLocation();
+  const isEvalRoute = location.pathname.startsWith('/evaluation');
+  const [evalOpen, setEvalOpen] = useState(isEvalRoute);
+
+  useEffect(() => {
+    if (isEvalRoute) setEvalOpen(true);
+  }, [isEvalRoute]);
   return (
     <>
       {/* Mobile backdrop */}
@@ -84,7 +101,48 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1">
             Menu Utama
           </span>
-          {navItems.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
+          {navBeforeEval.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
+
+          {/* Evaluasi Kehadiran (dengan 4 submenu) */}
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setEvalOpen(o => !o)}
+              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md text-sm font-bold border-[2px] transition-all duration-100 cursor-pointer ${
+                isEvalRoute
+                  ? 'bg-[#6d28d9] text-white border-black shadow-[3px_3px_0_#000]'
+                  : 'border-transparent text-[#0d0d0d] hover:bg-white hover:border-black hover:shadow-[3px_3px_0_#000]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ChartNoAxesCombined size={17} className="flex-shrink-0" />
+                <span>Evaluasi Kehadiran</span>
+              </span>
+              <ChevronDown size={15} className={`transition-transform duration-150 ${evalOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {evalOpen && (
+              <div className="ml-4 pl-2.5 border-l-[2px] border-black/30 flex flex-col gap-1 my-0.5">
+                {evalSubItems.map(sub => (
+                  <NavLink
+                    key={sub.to}
+                    to={sub.to}
+                    onClick={onClose}
+                    className={({ isActive }) =>
+                      `px-2.5 py-2 rounded-md text-xs font-bold border-[2px] transition-all duration-100 ${
+                        isActive
+                          ? 'bg-[#6d28d9] text-white border-black shadow-[2px_2px_0_#000]'
+                          : 'border-transparent text-[#0d0d0d]/85 hover:bg-white hover:border-black hover:shadow-[2px_2px_0_#000]'
+                      }`
+                    }
+                  >
+                    {sub.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {navAfterEval.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
 
           <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1 mt-6">
             Sistem
