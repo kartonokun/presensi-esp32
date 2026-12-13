@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine, ScanFace, CheckCircle2, GraduationCap, ArrowUpDown, FileText, FileSpreadsheet } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Phone, Users, Download, Upload, X, Loader2, Wifi, WifiOff, ScanLine, CheckCircle2, GraduationCap, ArrowUpDown, FileText, FileSpreadsheet } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import api from '../lib/api';
 import echo from '../lib/echo';
 import { useToast } from '../contexts/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
-import FaceEnrollModal from '../components/FaceEnrollModal';
 import Skeleton from '../components/Skeleton';
 
 export default function StudentsPage() {
@@ -54,9 +53,6 @@ export default function StudentsPage() {
     studentId: null,
     studentName: ''
   });
-
-  // Enroll Face Modal state
-  const [enrollStudent, setEnrollStudent] = useState(null);
 
   // Kenaikan Kelas Modal state
   const [promoteModal, setPromoteModal] = useState({
@@ -229,9 +225,6 @@ export default function StudentsPage() {
     }
   };
 
-  // Face Enroll actions
-  const openEnrollModal = (student) => setEnrollStudent(student);
-
   const handleExportStudents = async (fmt) => {
     try {
       if (fmt === 'xlsx') {
@@ -266,20 +259,15 @@ export default function StudentsPage() {
 
       autoTable(doc, {
         startY: 25,
-        head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua', 'Sampel Wajah']],
-        body: list.map((s, i) => {
-          const poseCount = ['front', 'left', 'right'].filter(k => Boolean(s.reference_photos?.[k])).length
-            || (s.reference_photo_path ? 1 : 0);
-          return [
-            i + 1,
-            s.name,
-            s.nisn,
-            s.class_name,
-            s.rfid_uid || '-',
-            s.parent_whatsapp || '-',
-            `${poseCount}/3`,
-          ];
-        }),
+        head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua']],
+        body: list.map((s, i) => [
+          i + 1,
+          s.name,
+          s.nisn,
+          s.class_name,
+          s.rfid_uid || '-',
+          s.parent_whatsapp || '-',
+        ]),
         styles: { fontSize: 8 },
         headStyles: { fillColor: [109, 40, 217] },
       });
@@ -529,16 +517,15 @@ export default function StudentsPage() {
                 </th>
                 <th>RFID UID</th>
                 <th>No. WA Orang Tua</th>
-                <th className="w-20 text-center">Wajah</th>
                 <th className="w-28 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <Skeleton.Table cols={7} rows={5} />
+                <Skeleton.Table cols={6} rows={5} />
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-0">
+                  <td colSpan={6} className="p-0">
                     <div className="flex flex-col items-center text-center justify-center min-h-[300px] p-8">
                       <div className="w-20 h-20 bg-[#ffed4a] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-5">
                         <Users size={36} className="text-[#0d0d0d]" />
@@ -572,29 +559,6 @@ export default function StudentsPage() {
                       <Phone size={13} className="text-gray-400" />
                       {s.parent_whatsapp ?? '-'}
                     </div>
-                  </td>
-                  <td className="text-center">
-                    {(() => {
-                      const count = s.reference_photos
-                        ? Object.values(s.reference_photos).filter(Boolean).length
-                        : (s.reference_photo_path ? 1 : 0);
-                      return (
-                        <button
-                          onClick={() => openEnrollModal(s)}
-                          className={`nb-btn nb-btn-xs mx-auto ${
-                            count === 3
-                              ? 'bg-[#84cc16] text-black'
-                              : count > 0
-                                ? 'bg-[#facc15] text-black'
-                                : 'nb-btn-white'
-                          }`}
-                          title={count > 0 ? `${count}/3 sampel wajah terdaftar — klik untuk kelola` : 'Daftarkan wajah (3 sampel)'}
-                        >
-                          {count === 3 ? <CheckCircle2 size={12} /> : <ScanFace size={12} />}
-                          <span>{count}/3</span>
-                        </button>
-                      );
-                    })()}
                   </td>
                   <td>
                     <div className="flex gap-2 justify-center">
@@ -927,14 +891,6 @@ export default function StudentsPage() {
           </div>
         </div>
       )}
-
-      {/* Face Enroll Modal (3-Stage Interactive) */}
-      <FaceEnrollModal
-        isOpen={Boolean(enrollStudent)}
-        student={enrollStudent}
-        onClose={() => setEnrollStudent(null)}
-        onUpdated={fetchStudents}
-      />
     </div>
   );
 }

@@ -31,6 +31,7 @@ class SendManualAttendanceNotification implements ShouldQueue
             'early_leave'     => '🏠 PULANG CEPAT',
             'school_duty'     => '🏫 TUGAS SEKOLAH',
             'remote_learning' => '💻 PEMBELAJARAN JARAK JAUH (PJJ)',
+            'policy_exempt'   => '🏫 PRESENSI DIGITAL TIDAK DILAKUKAN (KEBIJAKAN SEKOLAH)',
             'late'            => '⚠️ TERLAMBAT',
             default           => '✅ HADIR',
         };
@@ -38,7 +39,7 @@ class SendManualAttendanceNotification implements ShouldQueue
 
     public function handle(NotificationService $notificationService): void
     {
-        $log = AttendanceAuditLog::with('student')->find($this->auditLogId);
+        $log = AttendanceAuditLog::with(['student', 'attendance'])->find($this->auditLogId);
         if (!$log || !$log->student) {
             return;
         }
@@ -80,7 +81,8 @@ class SendManualAttendanceNotification implements ShouldQueue
         }
 
         $statusLabel = self::statusLabel($log->new_status);
-        $eventTime = ($log->actual_checkout_at ?? $log->created_at ?? now())
+        $jenisLabel = ($log->attendance?->type === 'out') ? 'PRESENSI PULANG' : 'PRESENSI MASUK';
+        $eventTime = ($log->actual_checkout_at ?? $log->attendance?->scanned_at ?? $log->created_at ?? now())
             ->setTimezone('Asia/Jakarta')
             ->format('d/m/Y H:i');
         $reason = trim((string) ($log->notes ?: '-'));
@@ -88,6 +90,7 @@ class SendManualAttendanceNotification implements ShouldQueue
         $message = "📋 *INFO PRESENSI MANUAL*\n\n"
             . "Yth. Orang Tua/Wali dari *{$student->name}*\n\n"
             . "🏫 Kelas: {$student->class_name}\n"
+            . "🚪 Jenis: {$jenisLabel}\n"
             . "📌 Status: {$statusLabel}\n"
             . "🕐 Waktu: {$eventTime} WIB\n"
             . "👮 Petugas: {$log->officer_name}\n"

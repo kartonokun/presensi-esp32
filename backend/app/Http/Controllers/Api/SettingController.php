@@ -81,13 +81,6 @@ class SettingController extends Controller
         ['key' => 'mail_password',         'label' => 'SMTP Password',         'group' => 'email', 'desc' => 'Password atau App Password email'],
         ['key' => 'mail_from_address',     'label' => 'From Address',          'group' => 'email', 'secret' => false, 'desc' => 'Alamat email yang ditampilkan sebagai pengirim'],
         ['key' => 'mail_from_name',        'label' => 'From Name',             'group' => 'email', 'secret' => false, 'desc' => 'Nama instansi/sekolah (cth: Admin Presensi)'],
-        // Face Recognition
-        ['key' => 'face_recognition_enabled',   'label' => 'Aktifkan Face Recognition', 'group' => 'face', 'secret' => false, 'type' => 'select', 'options' => ['0' => 'Nonaktifkan', '1' => 'Aktifkan'], 'desc' => 'Verifikasi wajah siswa saat absen menggunakan foto dari ESP32-CAM'],
-        ['key' => 'face_recognition_provider',  'label' => 'Provider',                  'group' => 'face', 'secret' => false, 'type' => 'select', 'options' => ['facepp' => 'Face++ (Megvii) — Gratis 10.000 req/bulan', 'luxand' => 'Luxand.cloud — Gratis 500 req/bulan (1 Token)'], 'desc' => 'Layanan AI pengenalan wajah yang digunakan'],
-        ['key' => 'face_recognition_api_key',   'label' => 'Face++ API Key',            'group' => 'face', 'provider' => 'facepp', 'desc' => 'Daftar gratis di console.faceplusplus.com → dapatkan API Key'],
-        ['key' => 'face_recognition_api_secret','label' => 'Face++ API Secret',         'group' => 'face', 'provider' => 'facepp', 'desc' => 'API Secret dari console.faceplusplus.com (rahasia, jangan dibagikan)'],
-        ['key' => 'luxand_api_token',           'label' => 'Luxand API Token',          'group' => 'face', 'provider' => 'luxand', 'desc' => 'Daftar gratis di dashboard.luxand.cloud → salin API Token'],
-        ['key' => 'face_recognition_threshold', 'label' => 'Threshold Confidence (%)', 'group' => 'face', 'secret' => false, 'desc' => 'Minimal kepercayaan kecocokan wajah (0-100). Default: 80. Semakin tinggi semakin ketat.'],
     ];
 
     private const GROUP_TOGGLE_KEYS = [
@@ -96,7 +89,6 @@ class SettingController extends Controller
         'ai'       => ['key' => 'ai_api_enabled',   'default' => '1'],
         'email'    => ['key' => 'email_enabled',    'default' => '1'],
         'security' => ['key' => 'security_enabled', 'default' => '1'],
-        'face'     => ['key' => 'face_recognition_enabled', 'default' => '0'],
     ];
 
     /**

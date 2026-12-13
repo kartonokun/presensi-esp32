@@ -145,6 +145,7 @@ class DashboardController extends Controller
             'early_leave'     => 'PULANG CEPAT',
             'school_duty'     => 'TUGAS SEKOLAH',
             'remote_learning' => 'PJJ',
+            'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
         ];
 
         $dataRows = [$headers];
@@ -253,23 +254,28 @@ class DashboardController extends Controller
         foreach ($attendances as $att) {
             $d = Carbon::parse($att->scanned_at)->timezone($timezone)->format('Y-m-d');
             if ($att->type === 'out') {
-                if ($att->status === 'early_leave') {
-                    $byStudentDate[$att->student_id][$d] = 'early_leave';
+                if (in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
+                    $byStudentDate[$att->student_id][$d] = $att->status;
                 }
             } elseif (!isset($byStudentDate[$att->student_id][$d])) {
                 $byStudentDate[$att->student_id][$d] = $att->status;
             }
         }
 
+        $calendarService = app(\App\Services\SchoolCalendarService::class);
+        $calendarSummary = $calendarService->getRangeDaySummary($start, $end);
+        $holidayDatesMap = $calendarSummary['holiday_dates'];
+
         // Build list of days in range
         $days = [];
         $cursor = $start->copy()->startOfDay();
         while ($cursor->lte($end)) {
+            $dateStr = $cursor->format('Y-m-d');
             $days[] = [
-                'date'       => $cursor->format('Y-m-d'),
+                'date'       => $dateStr,
                 'label'      => $cursor->locale('id')->isoFormat('ddd, DD/MM/YYYY'),
                 'day_short'  => $cursor->locale('id')->isoFormat('ddd'),
-                'is_weekend' => $cursor->isWeekend(), // Sabtu & Minggu = Libur
+                'is_weekend' => isset($holidayDatesMap[$dateStr]), // Libur mingguan & libur khusus kalender sekolah
                 'is_future'  => $cursor->gt($todayEnd),
             ];
             $cursor->addDay();
@@ -288,11 +294,12 @@ class DashboardController extends Controller
                 }
 
                 $status = $byStudentDate[$student->id][$day['date']] ?? null;
-                if (in_array($status, ['present', 'early_leave', 'school_duty', 'remote_learning'], true)) {
+                if (in_array($status, ['present', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'], true)) {
                     $daily[$day['date']] = match ($status) {
                         'early_leave'     => 'PULANG CEPAT',
                         'school_duty'     => 'TUGAS SEKOLAH',
                         'remote_learning' => 'PJJ',
+                        'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
                         default           => 'HADIR',
                     };
                     $summary['hadir']++;

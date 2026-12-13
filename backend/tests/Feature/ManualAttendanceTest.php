@@ -111,6 +111,25 @@ class ManualAttendanceTest extends TestCase
         ]);
         $mass->assertStatus(200)->assertJsonPath('updated_count', 2);
 
-        $this->assertEquals(3, AttendanceAuditLog::count());
+        // 4. Mass update with policy_exempt (Presensi Masuk) & actual_time
+        $massIn = $this->postJson('/api/manual-attendance/mass', [
+            'date'            => '2026-12-10',
+            'attendance_type' => 'in',
+            'status'          => 'policy_exempt',
+            'officer_name'    => 'Kepala Sekolah',
+            'notes'           => 'Upacara Hari Besar Nasional',
+            'actual_time'     => '07:15',
+        ]);
+        $massIn->assertStatus(200)->assertJsonPath('updated_count', 2);
+
+        // 5. Sakit & Izin are disallowed on Mass Update
+        $this->postJson('/api/manual-attendance/mass', [
+            'date'         => '2026-12-10',
+            'status'       => 'sick',
+            'officer_name' => 'Admin',
+            'notes'        => 'Harus ditolak',
+        ])->assertStatus(422);
+
+        $this->assertEquals(5, AttendanceAuditLog::count());
     }
 }

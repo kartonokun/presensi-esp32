@@ -48,6 +48,8 @@ class AiController extends Controller
             $totalStudents = Student::count();
             $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
             $today = Carbon::today($timezone);
+            $calendarService = app(\App\Services\SchoolCalendarService::class);
+            $isTodayHoliday = $calendarService->isSchoolHoliday($today);
             
             $presentToday = Attendance::whereDate('scanned_at', $today)->where('status', 'present')->count();
             $lateToday = Attendance::whereDate('scanned_at', $today)->where('status', 'late')->count();

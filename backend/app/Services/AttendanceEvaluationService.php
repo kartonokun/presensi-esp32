@@ -228,21 +228,17 @@ class AttendanceEvaluationService
         $availableClasses = $classesQuery->selectRaw('TRIM(class_name) as class_name')->distinct()->orderBy('class_name')->pluck('class_name')->values()->all();
 
         $studentIds = $students->pluck('id')->all();
-        $holidayDates = Holiday::whereBetween('date', [
-            $period['start']->format('Y-m-d'),
-            $period['end']->format('Y-m-d'),
-        ])->pluck('date')->map(fn ($d) => Carbon::parse($d)->format('Y-m-d'))->flip()->all();
+        $calendarService = app(SchoolCalendarService::class);
+        $rangeEnd = $period['end']->copy()->min($todayEnd);
+        $rangeSummary = $calendarService->getRangeDaySummary($period['start'], $rangeEnd);
+        $holidayDates = $rangeSummary['holiday_dates'];
 
-        // Build active elapsed dates (excluding weekends & holidays, and not counting future dates)
+        // Build active elapsed dates (excluding weekly & special holidays, and not counting future dates)
         $activeDates = [];
-        $activeDaysRule = $config['formula']['active_days'];
         $cursor = $period['start']->copy()->startOfDay();
         while ($cursor->lte($period['end']) && $cursor->lte($todayEnd)) {
             $dateStr = $cursor->format('Y-m-d');
-            $isOffDay = $activeDaysRule === 'mon_sat'
-                ? $cursor->isSunday()
-                : $cursor->isWeekend();
-            if (!$isOffDay && !isset($holidayDates[$dateStr])) {
+            if (!isset($holidayDates[$dateStr])) {
                 $activeDates[] = $dateStr;
             }
             $cursor->addDay();
@@ -466,7 +462,7 @@ class AttendanceEvaluationService
             $dayPresent = 0;
             $dayDenom = 1;
 
-            if ($status === 'present' || $status === 'early_leave') {
+            if ($status === 'present' || $status === 'early_leave' || $status === 'policy_exempt') {
                 $hadir++;
                 $dayPresent = 1;
             } elseif ($status === 'late') {
@@ -549,7 +545,6 @@ class AttendanceEvaluationService
     private function computeDecliningStudents($students, array $months, array $holidayDates, array $config, array $byStudentDate, Carbon $todayEnd): array
     {
         $tz = Setting::get('timezone', 'Asia/Jakarta');
-        $activeDaysRule = $config['formula']['active_days'];
 
         $monthBuckets = [];
         foreach ($months as $mInfo) {
@@ -559,8 +554,7 @@ class AttendanceEvaluationService
             $c = $mStart->copy();
             while ($c->lte($mEnd) && $c->lte($todayEnd)) {
                 $ds = $c->format('Y-m-d');
-                $isOff = $activeDaysRule === 'mon_sat' ? $c->isSunday() : $c->isWeekend();
-                if (!$isOff && !isset($holidayDates[$ds])) {
+                if (!isset($holidayDates[$ds])) {
                     $dates[] = $ds;
                 }
                 $c->addDay();
@@ -605,7 +599,7 @@ class AttendanceEvaluationService
     private function computeSemesterComparison($students, int $startYear, int $endYear, array $config, Carbon $todayEnd): array
     {
         $tz = Setting::get('timezone', 'Asia/Jakarta');
-        $activeDaysRule = $config['formula']['active_days'];
+        $calendarService = app(SchoolCalendarService::class);
 
         $semesters = [
             'ganjil' => [
@@ -624,15 +618,13 @@ class AttendanceEvaluationService
         $result = [];
 
         foreach ($semesters as $key => $sem) {
-            $holidays = Holiday::whereBetween('date', [$sem['start']->format('Y-m-d'), $sem['end']->format('Y-m-d')])
-                ->pluck('date')->map(fn ($d) => Carbon::parse($d)->format('Y-m-d'))->flip()->all();
+            $holidays = $calendarService->getRangeDaySummary($sem['start'], $sem['end'])['holiday_dates'];
 
             $dates = [];
             $c = $sem['start']->copy();
             while ($c->lte($sem['end']) && $c->lte($todayEnd)) {
                 $ds = $c->format('Y-m-d');
-                $isOff = $activeDaysRule === 'mon_sat' ? $c->isSunday() : $c->isWeekend();
-                if (!$isOff && !isset($holidays[$ds])) {
+                if (!isset($holidays[$ds])) {
                     $dates[] = $ds;
                 }
                 $c->addDay();

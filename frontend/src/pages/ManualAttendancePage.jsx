@@ -17,6 +17,14 @@ const MANUAL_STATUS_OPTIONS = [
   { value: 'early_leave', label: 'Pulang Cepat' },
   { value: 'school_duty', label: 'Tugas Sekolah' },
   { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
+  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
+];
+
+const MASS_STATUS_OPTIONS = [
+  { value: 'early_leave', label: 'Pulang Cepat' },
+  { value: 'school_duty', label: 'Tugas Sekolah' },
+  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
+  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
 ];
 
 const STATUS_BADGE_MAP = {
@@ -27,6 +35,7 @@ const STATUS_BADGE_MAP = {
   early_leave:     { label: 'PULANG CEPAT', cls: 'bg-purple-200 border-purple-800 text-purple-900' },
   school_duty:     { label: 'TUGAS SEKOLAH', cls: 'bg-blue-200 border-blue-800 text-blue-900' },
   remote_learning: { label: 'PJJ', cls: 'bg-indigo-200 border-indigo-800 text-indigo-900' },
+  policy_exempt:   { label: 'KEBIJAKAN SEKOLAH', cls: 'bg-teal-200 border-teal-800 text-teal-900' },
   unrecorded:      { label: 'BELUM ABSEN', cls: 'bg-rose-200 border-rose-800 text-rose-900' },
 };
 
@@ -101,10 +110,11 @@ export default function ManualAttendancePage() {
   const [massModal, setMassModal] = useState({
     isOpen: false,
     submitting: false,
-    status: 'early_leave',
+    attendance_type: 'in',
+    status: 'policy_exempt',
     officer_name: '',
     notes: '',
-    actual_checkout_time: currentHM(),
+    actual_time: currentHM(),
   });
   const [massConfirmOpen, setMassConfirmOpen] = useState(false);
 
@@ -221,10 +231,11 @@ export default function ManualAttendancePage() {
     setMassModal({
       isOpen: true,
       submitting: false,
-      status: 'early_leave',
+      attendance_type: 'in',
+      status: 'policy_exempt',
       officer_name: user?.name || '',
       notes: '',
-      actual_checkout_time: currentHM(),
+      actual_time: currentHM(),
     });
   };
 
@@ -265,10 +276,11 @@ export default function ManualAttendancePage() {
     try {
       const payload = {
         date: selectedDate,
+        attendance_type: massModal.attendance_type,
         status: massModal.status,
         officer_name: massModal.officer_name,
         notes: massModal.notes,
-        actual_checkout_time: massModal.status === 'early_leave' ? massModal.actual_checkout_time : null,
+        actual_time: massModal.actual_time,
       };
       const res = await api.post('/manual-attendance/mass', payload);
       addToast({ type: 'success', title: 'Presensi Massal Berhasil', message: res.data.message });
@@ -284,7 +296,7 @@ export default function ManualAttendancePage() {
     }
   };
 
-  const selectedMassLabel = MANUAL_STATUS_OPTIONS.find(o => o.value === massModal.status)?.label || massModal.status;
+  const selectedMassLabel = MASS_STATUS_OPTIONS.find(o => o.value === massModal.status)?.label || massModal.status;
 
   return (
     <div className="space-y-6">
@@ -727,40 +739,81 @@ export default function ManualAttendancePage() {
 
               <div>
                 <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Pilihan Presensi Massal
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setMassModal(prev => ({ ...prev, attendance_type: 'in' }))}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      massModal.attendance_type === 'in'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMassModal(prev => ({ ...prev, attendance_type: 'out' }))}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      massModal.attendance_type === 'out'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Pulang
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
                   Status Kehadiran
                 </label>
                 <select
                   className="nb-input w-full h-11 cursor-pointer"
                   value={massModal.status}
-                  onChange={(e) => setMassModal(prev => ({ ...prev, status: e.target.value }))}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value;
+                    setMassModal(prev => ({
+                      ...prev,
+                      status: nextStatus,
+                      attendance_type: nextStatus === 'early_leave' ? 'out' : prev.attendance_type,
+                    }));
+                  }}
                   required
                 >
-                  {MANUAL_STATUS_OPTIONS.map(opt => (
+                  {MASS_STATUS_OPTIONS.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
               </div>
 
-              {massModal.status === 'early_leave' && (
-                <div className="p-3.5 rounded-xl bg-purple-50 border-2 border-purple-800 space-y-1.5">
-                  <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block">
-                    Waktu Pulang Cepat Sebenarnya (WIB)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-[#6d28d9]" />
-                    <input
-                      type="time"
-                      className="nb-input h-10 w-44 bg-white"
-                      value={massModal.actual_checkout_time}
-                      onChange={(e) => setMassModal(prev => ({ ...prev, actual_checkout_time: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <p className="text-[11px] font-semibold text-purple-900">
-                    Jam presensi masuk seluruh murid tetap dipertahankan dan status rekap otomatis diperbarui ke Pulang Cepat.
-                  </p>
+              <div className="p-3.5 rounded-xl bg-purple-50 border-2 border-purple-800 space-y-1.5">
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block">
+                  {massModal.attendance_type === 'in'
+                    ? 'Waktu Masuk Sebenarnya (WIB)'
+                    : massModal.status === 'early_leave'
+                      ? 'Waktu Pulang Cepat Sebenarnya (WIB)'
+                      : 'Waktu Pulang Sebenarnya (WIB)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Clock size={16} className="text-[#6d28d9]" />
+                  <input
+                    type="time"
+                    className="nb-input h-10 w-44 bg-white"
+                    value={massModal.actual_time}
+                    onChange={(e) => setMassModal(prev => ({ ...prev, actual_time: e.target.value }))}
+                    required
+                  />
                 </div>
-              )}
+                <p className="text-[11px] font-semibold text-purple-900">
+                  {massModal.attendance_type === 'in'
+                    ? 'Waktu masuk seluruh murid dicatat sesuai jam ini dan notifikasi WA langsung dikirim ke orang tua.'
+                    : 'Jam presensi masuk tetap dipertahankan, waktu pulang dicatat sesuai jam ini, dan notifikasi WA langsung dikirim ke orang tua.'}
+                </p>
+              </div>
 
               <div>
                 <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
@@ -817,7 +870,7 @@ export default function ManualAttendancePage() {
         onClose={() => setMassConfirmOpen(false)}
         onConfirm={executeMassUpdate}
         title="Konfirmasi Presensi Massal"
-        message={`Anda akan menerapkan status ${selectedMassLabel} kepada seluruh murid. Apakah Anda yakin ingin melanjutkan?`}
+        message={`Anda akan menerapkan ${massModal.attendance_type === 'in' ? 'Presensi Masuk' : 'Presensi Pulang'} (${selectedMassLabel}, pukul ${massModal.actual_time} WIB) kepada seluruh murid dan mengirim notifikasi ke WhatsApp orang tua. Lanjutkan?`}
         confirmText="Terapkan ke Semua"
         cancelText="Batal"
         type="warning"

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace, PlugZap, CheckCircle2, XCircle } from 'lucide-react';
+import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace, PlugZap, CheckCircle2, XCircle, Calendar } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import Skeleton from '../components/Skeleton';
+import AcademicCalendarTab from '../components/AcademicCalendarTab';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('general'); // 'general' | 'apikeys'
@@ -118,9 +119,6 @@ export default function SettingsPage() {
     try {
       const res = await api.post('/settings/toggle-group', { group, enabled: nextEnabled });
       setGroupEnabled(prev => ({ ...prev, [group]: nextEnabled }));
-      if (group === 'face') {
-        setKeyInputValues(prev => ({ ...prev, face_recognition_enabled: nextEnabled ? '1' : '0' }));
-      }
       toast.success(res.data.message);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Gagal mengubah status API Key.');
@@ -183,25 +181,31 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-8 animate-fade-in max-w-4xl mx-auto pb-12">
+    <div className={`space-y-8 animate-fade-in mx-auto pb-12 ${activeTab === 'calendar' ? 'max-w-6xl' : 'max-w-4xl'}`}>
       <div>
         <h2 className="text-3xl font-black text-[#0d0d0d] tracking-tight">Pengaturan Sistem</h2>
         <p className="text-sm font-bold text-gray-500 mt-1">Konfigurasi operasional dan integrasi sistem absensi</p>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-3 border-b-[3px] border-black pb-3">
+      <div className="flex flex-wrap gap-3 border-b-[3px] border-black pb-3">
         <button
           onClick={() => setActiveTab('general')}
-          className={`nb-btn nb-btn-md ${activeTab === 'general' ? 'nb-btn-primary scale-105' : 'nb-btn-white'}`}
+          className={`nb-btn nb-btn-md ${activeTab === 'general' ? 'bg-[#7C3AED] text-white border-2 border-black shadow-[3px_3px_0px_#000000]' : 'bg-white text-black border-2 border-black shadow-[3px_3px_0px_#000000]'}`}
         >
           <Settings size={16} /> Umum
         </button>
         <button
           onClick={() => setActiveTab('apikeys')}
-          className={`nb-btn nb-btn-md ${activeTab === 'apikeys' ? 'bg-[#ffed4a] text-black scale-105 border-[2.5px] border-black' : 'nb-btn-white'}`}
+          className={`nb-btn nb-btn-md ${activeTab === 'apikeys' ? 'bg-[#7C3AED] text-white border-2 border-black shadow-[3px_3px_0px_#000000]' : 'bg-white text-black border-2 border-black shadow-[3px_3px_0px_#000000]'}`}
         >
           <KeyRound size={16} /> Kunci API Integrasi
+        </button>
+        <button
+          onClick={() => setActiveTab('calendar')}
+          className={`nb-btn nb-btn-md ${activeTab === 'calendar' ? 'bg-[#7C3AED] text-white border-2 border-black shadow-[3px_3px_0px_#000000]' : 'bg-white text-black border-2 border-black shadow-[3px_3px_0px_#000000]'}`}
+        >
+          <Calendar size={16} /> Kalender Akademik &amp; Hari Libur
         </button>
       </div>
 
@@ -322,6 +326,9 @@ export default function SettingsPage() {
         </div>
       )}
 
+      {/* Academic Calendar & Holidays Tab */}
+      {activeTab === 'calendar' && <AcademicCalendarTab />}
+
       {/* API Keys Tab */}
       {activeTab === 'apikeys' && (
         <div className="nb-card p-0 bg-white overflow-hidden animate-fade-in">
@@ -363,10 +370,6 @@ export default function SettingsPage() {
                 security: {
                   title: '🛡️ Keamanan (CAPTCHA)',
                   desc: 'Melindungi halaman login dari akses bot otomatis menggunakan Google reCAPTCHA atau Cloudflare Turnstile.',
-                },
-                face: {
-                  title: '👤 Face Recognition (Pengenalan Wajah)',
-                  desc: 'Memvalidasi kecocokan wajah murid pada foto dari ESP32-CAM menggunakan Face++ atau AWS Rekognition. Jika nonaktif, presensi RFID tetap berjalan dan foto tetap tersimpan sebagai bukti.',
                 },
               }[group] || { title: group, desc: null };
 
@@ -447,12 +450,6 @@ export default function SettingsPage() {
                     if (item.group === 'security' && item.key !== 'captcha_provider') {
                       const provider = keyInputValues['captcha_provider'] || 'none';
                       if (provider === 'none') return null;
-                    }
-                    if (item.group === 'face' && item.key !== 'face_recognition_enabled') {
-                      const enabled = keyInputValues['face_recognition_enabled'] || '0';
-                      if (enabled === '0') return null;
-                      const provider = keyInputValues['face_recognition_provider'] || 'facepp';
-                      if (item.provider && item.provider !== provider) return null;
                     }
                     
                     return (

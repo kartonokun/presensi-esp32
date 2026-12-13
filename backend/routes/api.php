@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\AttendanceLogController;
 use App\Http\Controllers\Api\ManualAttendanceController;
 use App\Http\Controllers\Api\EvaluationController;
+use App\Http\Controllers\Api\SchoolCalendarController;
 use App\Http\Controllers\Api\MessageLogController;
 use App\Http\Controllers\Api\StorageController;
 
@@ -81,6 +82,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/holidays', [EvaluationController::class, 'holidays']);
     Route::post('/holidays', [EvaluationController::class, 'storeHoliday']);
     Route::delete('/holidays/{holiday}', [EvaluationController::class, 'destroyHoliday']);
+    // Kalender Akademik & Hari Libur (Pengaturan Sistem)
+    Route::get('/calendar/overview', [SchoolCalendarController::class, 'overview']);
+    Route::get('/calendar/date', [SchoolCalendarController::class, 'dateDetail']);
+    Route::get('/calendar/periods', [SchoolCalendarController::class, 'periods']);
+    Route::post('/calendar/periods', [SchoolCalendarController::class, 'storePeriod']);
+    Route::put('/calendar/periods/{period}', [SchoolCalendarController::class, 'updatePeriod']);
+    Route::delete('/calendar/periods/{period}', [SchoolCalendarController::class, 'destroyPeriod']);
+    Route::post('/calendar/periods/{period}/activate', [SchoolCalendarController::class, 'activatePeriod']);
+    Route::get('/calendar/weekly-holidays', [SchoolCalendarController::class, 'weeklyHolidays']);
+    Route::post('/calendar/weekly-holidays', [SchoolCalendarController::class, 'updateWeeklyHolidays']);
+    Route::post('/calendar/weekly-holidays/reset', [SchoolCalendarController::class, 'resetWeeklyHolidays']);
+    Route::get('/calendar/special-holidays', [SchoolCalendarController::class, 'specialHolidays']);
+    Route::post('/calendar/special-holidays', [SchoolCalendarController::class, 'storeSpecialHoliday']);
+    Route::put('/calendar/special-holidays/{holiday}', [SchoolCalendarController::class, 'updateSpecialHoliday']);
+    Route::delete('/calendar/special-holidays/{holiday}', [SchoolCalendarController::class, 'destroySpecialHoliday']);
+    Route::get('/calendar/academic-events', [SchoolCalendarController::class, 'academicEvents']);
+    Route::post('/calendar/academic-events', [SchoolCalendarController::class, 'storeAcademicEvent']);
+    Route::put('/calendar/academic-events/{event}', [SchoolCalendarController::class, 'updateAcademicEvent']);
+    Route::delete('/calendar/academic-events/{event}', [SchoolCalendarController::class, 'destroyAcademicEvent']);
+    Route::get('/calendar/audits', [SchoolCalendarController::class, 'audits']);
     Route::get('/message-logs', [MessageLogController::class, 'index']);
     Route::get('/storage', [StorageController::class, 'index']);
     Route::post('/storage/cleanup', [StorageController::class, 'cleanup']);

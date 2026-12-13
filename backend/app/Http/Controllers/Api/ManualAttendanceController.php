@@ -16,8 +16,9 @@ use Illuminate\Support\Str;
 
 class ManualAttendanceController extends Controller
 {
-    public const MANUAL_STATUSES = ['sick', 'excused', 'early_leave', 'school_duty', 'remote_learning'];
-    public const PRESENT_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning'];
+    public const MANUAL_STATUSES = ['sick', 'excused', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+    public const MASS_STATUSES = ['early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+    public const PRESENT_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
 
     public function index(Request $request)
     {
@@ -64,9 +65,9 @@ class ManualAttendanceController extends Controller
             $in = $inByStudent[$student->id] ?? null;
             $out = $outByStudent[$student->id] ?? null;
 
-            $effectiveStatus = ($out && $out->status === 'early_leave')
-                ? 'early_leave'
-                : ($in->status ?? 'unrecorded');
+            $effectiveStatus = ($out && in_array($out->status, ['early_leave', 'policy_exempt'], true))
+                ? $out->status
+                : ($in->status ?? ($out->status ?? 'unrecorded'));
 
             $source = $out?->source ?? $in?->source ?? null;
 
@@ -75,7 +76,7 @@ class ManualAttendanceController extends Controller
                 'name'         => $student->name,
                 'nisn'         => $student->nisn,
                 'class_name'   => $student->class_name,
-                'check_in_at'  => $in && $in->scanned_at && in_array($in->status, ['present', 'late', 'early_leave'], true)
+                'check_in_at'  => $in && $in->scanned_at && in_array($in->status, self::PRESENT_STATUSES, true)
                     ? Carbon::parse($in->scanned_at)->timezone($timezone)->format('H:i:s')
                     : null,
                 'check_out_at' => $out && ($out->actual_checkout_at || $out->scanned_at)
@@ -146,6 +147,7 @@ class ManualAttendanceController extends Controller
             'early_leave'     => 'PULANG CEPAT',
             'school_duty'     => 'TUGAS SEKOLAH',
             'remote_learning' => 'PJJ',
+            'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
             'unrecorded'      => 'BELUM ABSEN',
         ];
 
@@ -284,17 +286,21 @@ class ManualAttendanceController extends Controller
     {
         $validated = $request->validate([
             'date'                 => 'required|date',
-            'status'               => 'required|in:' . implode(',', self::MANUAL_STATUSES),
+            'attendance_type'      => 'nullable|in:in,out',
+            'status'               => 'required|in:' . implode(',', self::MASS_STATUSES),
             'officer_name'         => 'required|string|max:120',
             'notes'                => 'required|string|max:1000',
+            'actual_time'          => 'nullable|date_format:H:i',
             'actual_checkout_time' => 'nullable|date_format:H:i',
         ]);
 
         $timezone = Setting::get('timezone', 'Asia/Jakarta');
         $batchId = (string) Str::uuid();
         $students = Student::orderBy('id')->get();
+        $attendanceType = $validated['attendance_type'] ?? ($validated['status'] === 'early_leave' ? 'out' : 'in');
+        $actualTime = $validated['actual_time'] ?? $validated['actual_checkout_time'] ?? null;
 
-        $auditLogs = DB::transaction(function () use ($students, $validated, $request, $timezone, $batchId) {
+        $auditLogs = DB::transaction(function () use ($students, $validated, $request, $timezone, $batchId, $attendanceType, $actualTime) {
             $logs = [];
             foreach ($students as $student) {
                 $logs[] = $this->applyManualStatusForStudent(
@@ -303,18 +309,19 @@ class ManualAttendanceController extends Controller
                     $validated['status'],
                     $validated['officer_name'],
                     $validated['notes'],
-                    $validated['actual_checkout_time'] ?? null,
+                    $actualTime,
                     'mass_attendance',
                     $request->user()?->id,
                     $timezone,
-                    "mass_{$batchId}_{$student->id}"
+                    "mass_{$batchId}_{$student->id}",
+                    $attendanceType
                 );
             }
             return $logs;
         });
 
         foreach ($auditLogs as $log) {
-            SendManualAttendanceNotification::dispatch($log->id);
+            SendManualAttendanceNotification::dispatchSync($log->id);
         }
 
         $this->clearDashboardCaches($validated['date']);
@@ -332,11 +339,12 @@ class ManualAttendanceController extends Controller
         string $newStatus,
         string $officerName,
         ?string $notes,
-        ?string $actualCheckoutTime,
+        ?string $actualTime,
         string $action,
         ?int $userId,
         string $timezone,
-        string $dedupKey
+        string $dedupKey,
+        ?string $attendanceType = null
     ): AttendanceAuditLog {
         $dayStart = Carbon::parse($date, $timezone)->startOfDay();
         $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
@@ -351,24 +359,27 @@ class ManualAttendanceController extends Controller
             ->where('type', 'out')
             ->first();
 
-        $previousStatus = ($existingOut && $existingOut->status === 'early_leave')
-            ? 'early_leave'
+        $previousStatus = ($existingOut && in_array($existingOut->status, ['early_leave', 'policy_exempt'], true))
+            ? $existingOut->status
             : ($existingIn->status ?? 'unrecorded');
 
+        $effectiveType = $attendanceType ?? ($newStatus === 'early_leave' ? 'out' : 'in');
         $actualCheckoutAt = null;
+        $timeStr = $actualTime ?: Carbon::now($timezone)->format('H:i');
+        $eventDateTime = Carbon::parse("{$date} {$timeStr}:00", $timezone);
 
-        if ($newStatus === 'early_leave') {
-            $timeStr = $actualCheckoutTime ?: Carbon::now($timezone)->format('H:i');
-            $actualCheckoutAt = Carbon::parse("{$date} {$timeStr}:00", $timezone);
+        if ($effectiveType === 'out') {
+            $actualCheckoutAt = $eventDateTime;
 
             // Preserve existing 'in' record completely; record checkout in 'out' record
             if ($existingOut) {
                 $existingOut->update([
-                    'status'             => 'early_leave',
+                    'status'             => $newStatus,
                     'source'             => $existingOut->device_id ? $existingOut->source : 'manual',
                     'officer_name'       => $officerName,
                     'notes'              => $notes,
                     'actual_checkout_at' => $actualCheckoutAt,
+                    'scanned_at'         => $existingOut->device_id ? $existingOut->scanned_at : $actualCheckoutAt,
                     'updated_by'         => $userId,
                 ]);
                 $attendance = $existingOut;
@@ -377,7 +388,7 @@ class ManualAttendanceController extends Controller
                     'student_id'         => $student->id,
                     'device_id'          => null,
                     'type'               => 'out',
-                    'status'             => 'early_leave',
+                    'status'             => $newStatus,
                     'source'             => 'manual',
                     'officer_name'       => $officerName,
                     'notes'              => $notes,
@@ -388,17 +399,17 @@ class ManualAttendanceController extends Controller
             }
         } else {
             if ($existingIn) {
-                // Keep original scanned_at and device_id untouched so RFID/IoT history is preserved
+                // Keep IoT device_id untouched; update scanned_at if explicit actualTime provided on manual record
                 $existingIn->update([
                     'status'       => $newStatus,
                     'source'       => $existingIn->device_id ? ($existingIn->source ?: 'iot') : 'manual',
                     'officer_name' => $officerName,
                     'notes'        => $notes,
+                    'scanned_at'   => ($actualTime && !$existingIn->device_id) ? $eventDateTime : $existingIn->scanned_at,
                     'updated_by'   => $userId,
                 ]);
                 $attendance = $existingIn;
             } else {
-                $nowTime = Carbon::now($timezone)->format('H:i:s');
                 $attendance = Attendance::create([
                     'student_id'   => $student->id,
                     'device_id'    => null,
@@ -408,7 +419,7 @@ class ManualAttendanceController extends Controller
                     'officer_name' => $officerName,
                     'notes'        => $notes,
                     'updated_by'   => $userId,
-                    'scanned_at'   => Carbon::parse("{$date} {$nowTime}", $timezone),
+                    'scanned_at'   => $eventDateTime,
                 ]);
             }
         }

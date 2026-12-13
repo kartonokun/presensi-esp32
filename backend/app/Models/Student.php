@@ -2,10 +2,36 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Student extends Model
 {
+    protected static function booted(): void
+    {
+        $clearStudentCaches = function () {
+            $tz = Setting::get('timezone', 'Asia/Jakarta');
+            Cache::forget('dashboard_stats_overall');
+            Cache::forget('ai_recommendation_data');
+            Cache::forget('attendance_today_' . Carbon::today($tz)->format('Y-m-d'));
+            Cache::increment('attendance_cache_version');
+        };
+
+        static::saved(function (Student $student) use ($clearStudentCaches) {
+            if ($student->wasChanged(['name', 'class_name'])) {
+                MessageDeliveryLog::where('student_id', $student->id)->update([
+                    'student_name' => $student->name,
+                    'class_name'   => $student->class_name,
+                ]);
+            }
+            $clearStudentCaches();
+        });
+
+        static::deleted(function () use ($clearStudentCaches) {
+            $clearStudentCaches();
+        });
+    }
     protected $fillable = [
         'name',
         'nisn',
