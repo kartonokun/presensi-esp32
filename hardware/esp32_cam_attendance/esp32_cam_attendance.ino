@@ -240,10 +240,12 @@ void initCamera() {
         FRAMESIZE_CIF; // 352x288 – seimbang untuk stream & absen
     config.jpeg_quality = 12;
     config.fb_count = 2;
+    config.grab_mode = CAMERA_GRAB_LATEST; // Selalu ambil frame terbaru, bukan frame lama di buffer
   } else {
     config.frame_size = FRAMESIZE_QVGA;
     config.jpeg_quality = 15;
     config.fb_count = 1;
+    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   }
 
   esp_err_t err = esp_camera_init(&config);
@@ -759,10 +761,14 @@ void loop() {
 
   // ── Ambil Foto & Kirim (jeda stream sementara agar cepat & tidak bentrok) ─
   isCapturing = true;
-  // Buang 1 frame lama di buffer agar foto benar-benar baru saat kartu di-tap
-  camera_fb_t *flush_fb = esp_camera_fb_get();
-  if (flush_fb)
-    esp_camera_fb_return(flush_fb);
+  // Buang seluruh frame lama di ring buffer (fb_count = 2) agar foto benar-benar baru saat kartu di-tap
+  for (int i = 0; i < 2; i++) {
+    camera_fb_t *flush_fb = esp_camera_fb_get();
+    if (flush_fb) {
+      esp_camera_fb_return(flush_fb);
+    }
+  }
+  delay(80); // Beri waktu sensor OV2640 mengambil 1 frame segar tepat saat tap
 
   camera_fb_t *fb = esp_camera_fb_get();
 
