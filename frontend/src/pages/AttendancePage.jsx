@@ -259,18 +259,20 @@ export default function AttendancePage() {
 
       autoTable(doc, {
         startY: 25,
-        head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'Jenis', 'Status', 'Perangkat', 'Waktu Scan']],
+        head: [['No', 'Tanggal', 'Nama Siswa', 'NISN', 'Kelas', 'Absen Masuk', 'Status Masuk', 'Absen Pulang', 'Status Pulang', 'Perangkat']],
         body: rows.map((r, i) => [
           i + 1,
+          r.date_formatted ?? '-',
           r.student?.name ?? '-',
           r.student?.nisn ?? '-',
           r.student?.class_name ?? '-',
-          r.type === 'in' ? 'Masuk' : 'Pulang',
-          STATUS_LABELS[r.status] ?? r.status,
-          r.device?.name ?? '-',
-          r.scanned_at ? format(new Date(r.scanned_at), 'dd/MM/yyyy HH:mm:ss') : '-',
+          r.check_in_time ? `${r.check_in_time} WIB` : '-',
+          r.check_in_status ? (STATUS_LABELS[r.check_in_status] ?? r.check_in_status) : '-',
+          r.check_out_time ? `${r.check_out_time} WIB` : '-',
+          r.check_out_status ? (STATUS_LABELS[r.check_out_status] ?? r.check_out_status) : '-',
+          r.device_label ?? '-',
         ]),
-        styles: { fontSize: 8 },
+        styles: { fontSize: 7.5 },
         headStyles: { fillColor: [109, 40, 217] },
       });
       doc.save('log_kehadiran.pdf');
@@ -588,22 +590,23 @@ export default function AttendancePage() {
             <table className="nb-table">
               <thead>
                 <tr>
-                  <th className="w-14 text-center">#</th>
+                  <th className="w-12 text-center">#</th>
+                  <SortHeader label="Tanggal" ascKey="oldest" descKey="newest" currentSort={dailySort} onSort={setDailySort} />
                   <SortHeader label="Nama Siswa" ascKey="name_asc" descKey="name_desc" currentSort={dailySort} onSort={setDailySort} />
                   <SortHeader label="Kelas" ascKey="class_asc" descKey="class_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <SortHeader label="Jenis" ascKey="type_asc" descKey="type_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <SortHeader label="Status" ascKey="status_asc" descKey="status_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <th>Foto</th>
+                  <SortHeader label="Absen Masuk" ascKey="status_asc" descKey="status_desc" currentSort={dailySort} onSort={setDailySort} />
+                  <th className="text-center">Foto Masuk</th>
+                  <th>Absen Pulang</th>
+                  <th className="text-center">Foto Pulang</th>
                   <SortHeader label="Perangkat" ascKey="device_asc" descKey="device_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <SortHeader label="Waktu Scan" ascKey="oldest" descKey="newest" currentSort={dailySort} onSort={setDailySort} />
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <Skeleton.Table cols={8} rows={6} />
+                  <Skeleton.Table cols={9} rows={6} />
                 ) : records.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-0">
+                    <td colSpan={9} className="p-0">
                       <div className="flex flex-col items-center text-center justify-center min-h-[260px] p-8">
                         <div className="w-16 h-16 bg-[#6d28d9] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-4">
                           <Calendar size={30} className="text-white" />
@@ -618,27 +621,34 @@ export default function AttendancePage() {
                 ) : records.map((r, i) => (
                   <tr key={r.id}>
                     <td className="font-mono font-bold text-gray-400 text-xs text-center">{(pagination.current_page - 1) * 50 + i + 1}</td>
+                    <td className="font-mono font-bold text-xs text-gray-600 whitespace-nowrap">{r.date_formatted ?? '-'}</td>
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-md bg-[#6d28d9] border-[2px] border-black flex items-center justify-center text-[10px] font-black text-white shadow-[2px_2px_0_#000] flex-shrink-0">
                           {r.student?.name?.charAt(0).toUpperCase() ?? '?'}
                         </div>
-                        <span className="font-extrabold text-[#0d0d0d] text-sm">{r.student?.name ?? '-'}</span>
+                        <span className="font-extrabold text-[#0d0d0d] text-sm whitespace-nowrap">{r.student?.name ?? '-'}</span>
                       </div>
                     </td>
                     <td><span className="nb-badge nb-badge-violet text-[10px]">{r.student?.class_name ?? '-'}</span></td>
-                    <td>
-                      <span className={`nb-badge text-[10px] ${r.type === 'in' ? 'nb-badge-green' : 'nb-badge-blue'}`}>
-                        {r.type === 'in' ? <><ArrowUpRight size={10} /> Masuk</> : <><ArrowDownLeft size={10} /> Pulang</>}
-                      </span>
+                    <td className="whitespace-nowrap">
+                      {r.check_in_status ? (
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-[#0d0d0d]">{r.check_in_time ?? '-'}</span>
+                          <span className={`nb-badge text-[10px] ${STATUS_BADGES[r.check_in_status] || 'nb-badge-green'}`}>
+                            {STATUS_LABELS[r.check_in_status] || r.check_in_status}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-gray-300 font-bold text-xs">-</span>
+                      )}
                     </td>
-                    <td><span className={`nb-badge text-[10px] ${STATUS_BADGES[r.status]}`}>{STATUS_LABELS[r.status]}</span></td>
-                    <td>
-                      {r.photo_url ? (
+                    <td className="text-center">
+                      {r.check_in_photo_url ? (
                         <button
-                          onClick={() => setPhotoModal({ isOpen: true, url: r.photo_url, title: `Foto ${r.student?.name} (${r.type === 'in' ? 'Masuk' : 'Pulang'})` })}
-                          className="w-8 h-8 rounded border-2 border-black bg-white hover:bg-[#ffed4a] hover:-translate-y-0.5 hover:shadow-[2px_2px_0_#0d0d0d] transition-all flex items-center justify-center text-black"
-                          title="Lihat Foto Absen"
+                          onClick={() => setPhotoModal({ isOpen: true, url: r.check_in_photo_url, title: `Foto Masuk — ${r.student?.name}` })}
+                          className="w-8 h-8 mx-auto rounded border-2 border-black bg-white hover:bg-[#ffed4a] hover:-translate-y-0.5 hover:shadow-[2px_2px_0_#0d0d0d] transition-all flex items-center justify-center text-black"
+                          title="Lihat Foto Masuk"
                         >
                           <Camera size={14} />
                         </button>
@@ -646,10 +656,32 @@ export default function AttendancePage() {
                         <span className="text-gray-300 font-bold text-xs">-</span>
                       )}
                     </td>
-                    <td className="font-bold text-sm">{r.device?.location ?? r.device?.name ?? '-'}</td>
-                    <td className="font-mono font-bold text-xs text-gray-500">
-                      {r.scanned_at ? format(new Date(r.scanned_at), 'dd/MM/yyyy HH:mm:ss', { locale: idLocale }) : '-'}
+                    <td className="whitespace-nowrap">
+                      {r.check_out_status ? (
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-xs text-[#0d0d0d]">{r.check_out_time ?? '-'}</span>
+                          <span className={`nb-badge text-[10px] ${STATUS_BADGES[r.check_out_status] || 'nb-badge-blue'}`}>
+                            {STATUS_LABELS[r.check_out_status] || r.check_out_status}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-gray-300 font-bold text-xs">-</span>
+                      )}
                     </td>
+                    <td className="text-center">
+                      {r.check_out_photo_url ? (
+                        <button
+                          onClick={() => setPhotoModal({ isOpen: true, url: r.check_out_photo_url, title: `Foto Pulang — ${r.student?.name}` })}
+                          className="w-8 h-8 mx-auto rounded border-2 border-black bg-white hover:bg-[#ffed4a] hover:-translate-y-0.5 hover:shadow-[2px_2px_0_#0d0d0d] transition-all flex items-center justify-center text-black"
+                          title="Lihat Foto Pulang"
+                        >
+                          <Camera size={14} />
+                        </button>
+                      ) : (
+                        <span className="text-gray-300 font-bold text-xs">-</span>
+                      )}
+                    </td>
+                    <td className="font-bold text-xs text-gray-700">{r.device_label ?? '-'}</td>
                   </tr>
                 ))}
               </tbody>

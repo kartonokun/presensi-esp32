@@ -145,12 +145,14 @@ class GeminiService
 
     private function buildPrompt(array $data): string
     {
-        $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data berikut:\n\n"
+        $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data AKTUAL hari ini (DILARANG mengarang angka di luar data ini):\n\n"
             . "Total Murid: " . ($data['total_students'] ?? 0) . "\n"
             . "Hadir Hari Ini: " . ($data['present_today'] ?? 0) . "\n"
             . "Terlambat Hari Ini: " . ($data['late_today'] ?? 0) . "\n"
-            . "Rata-rata kehadiran: " . ($data['attendance_rate'] ?? 0) . "%\n"
-            . "Murid kriteria kehadiran rendah (< 85%):\n";
+            . "Izin / Sakit Hari Ini: " . ($data['excused_sick_today'] ?? 0) . "\n"
+            . "Belum Presensi / Alpa Hari Ini: " . ($data['not_attended_today'] ?? 0) . "\n"
+            . "Persentase Kehadiran Hari Ini: " . ($data['attendance_rate'] ?? 0) . "%\n"
+            . "Murid kriteria perlu perhatian/pembinaan (< 81%):\n";
 
         if (empty($data['students_at_risk'])) {
             $prompt .= "- Tidak ada murid berisiko tinggi saat ini.\n";

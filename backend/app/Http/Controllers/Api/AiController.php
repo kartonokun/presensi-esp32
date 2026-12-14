@@ -43,54 +43,66 @@ class AiController extends Controller
             ]);
         }
 
+        if ($request->has('force')) {
+            cache()->forget('ai_recommendation_data');
+            cache()->forget('dashboard_stats_overall');
+        }
+
         // Run AI analysis with 60s cache to prevent rapid refresh bombardment
         return response()->json(cache()->remember('ai_recommendation_data', 60, function () use ($request) {
-            $totalStudents = Student::count();
+            $todayStats = DashboardController::computeTodayStats();
+            $totalStudents = $todayStats['total_students'];
+            $presentToday = $todayStats['present_today'];
+            $lateToday = $todayStats['late_today'];
+            $excusedSickToday = $todayStats['excused_sick_today'];
+            $notAttendedToday = $todayStats['not_attended_today'];
+            $avgRate = $todayStats['attendance_rate'];
+
             $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
             $today = Carbon::today($timezone);
             $calendarService = app(\App\Services\SchoolCalendarService::class);
             $isTodayHoliday = $calendarService->isSchoolHoliday($today);
-            
-            $presentToday = Attendance::whereDate('scanned_at', $today)->where('status', 'present')->count();
-            $lateToday = Attendance::whereDate('scanned_at', $today)->where('status', 'late')->count();
-            $totalToday = Attendance::whereDate('scanned_at', $today)->count();
-            
-            // Limit processing to last 100 students if too many to prevent hang
-            $students = Student::limit(100)->get();
+
+            // Compute per-student risk using consistent present statuses & deduplicated dates
+            $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+            $students = Student::limit(100)->get(['id', 'name', 'class_name']);
             $studentsAtRisk = [];
-            
+
             foreach ($students as $student) {
-                $totalDays = Attendance::where('student_id', $student->id)->where('type', 'in')->count();
-                $presentDays = Attendance::where('student_id', $student->id)->where('type', 'in')->where('status', 'present')->count();
-                
-                $rate = $totalDays > 0 ? round(($presentDays / $totalDays) * 100) : 100;
-                $lateCount = Attendance::where('student_id', $student->id)->where('status', 'late')->count();
-                
-                if ($rate < 85 || $lateCount > 2) {
+                $atts = Attendance::where('student_id', $student->id)
+                    ->where('type', 'in')
+                    ->get(['status', 'scanned_at']);
+
+                $byDate = [];
+                foreach ($atts as $att) {
+                    $d = Carbon::parse($att->scanned_at)->timezone($timezone)->format('Y-m-d');
+                    $byDate[$d] = $att->status;
+                }
+
+                $totalDays = count($byDate);
+                $presentDays = count(array_filter($byDate, fn ($st) => in_array($st, $presentStatuses, true)));
+                $rate = $totalDays > 0 ? round(($presentDays / $totalDays) * 100, 1) : 100;
+                $lateCount = count(array_filter($byDate, fn ($st) => $st === 'late'));
+
+                if ($rate < 81 || $lateCount > 2) {
                     $studentsAtRisk[] = [
-                        'name' => $student->name,
-                        'class_name' => $student->class_name,
+                        'name'            => $student->name,
+                        'class_name'      => $student->class_name,
                         'attendance_rate' => $rate,
-                        'late_count' => $lateCount
+                        'late_count'      => $lateCount,
                     ];
                 }
             }
 
-            $avgRate = 95;
-            if ($totalStudents > 0) {
-                $totalScans = Attendance::where('type', 'in')->count();
-                $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
-                if ($totalScans > 0) {
-                    $avgRate = round(($totalPresents / $totalScans) * 100);
-                }
-            }
             $payload = [
-                'total_students' => $totalStudents,
-                'present_today' => $presentToday,
-                'late_today' => $lateToday,
-                'total_today' => $totalToday,
-                'attendance_rate' => $avgRate,
-                'students_at_risk' => $studentsAtRisk
+                'total_students'     => $totalStudents,
+                'present_today'      => $presentToday,
+                'late_today'         => $lateToday,
+                'excused_sick_today' => $excusedSickToday,
+                'not_attended_today' => $notAttendedToday,
+                'is_today_holiday'   => $isTodayHoliday,
+                'attendance_rate'    => $avgRate,
+                'students_at_risk'   => $studentsAtRisk,
             ];
 
             $recommendation = $this->generateRecommendationForPayload($payload);
@@ -103,7 +115,7 @@ class AiController extends Controller
                     'raw_data'       => [
                         'payload'  => $payload,
                         'insights' => [
-                            'low_attendance'  => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
+                            'low_attendance'  => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 81)),
                             'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
                             'needs_attention' => count($studentsAtRisk),
                         ],
@@ -116,7 +128,7 @@ class AiController extends Controller
                 'status'         => 'success',
                 'recommendation' => $recommendation,
                 'insights' => [
-                    'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 85)),
+                    'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 81)),
                     'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
                     'needs_attention' => count($studentsAtRisk),
                 ],

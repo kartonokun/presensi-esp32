@@ -12,90 +12,93 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
+    public static function computeTodayStats(): array
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $dayStart = Carbon::today($timezone)->startOfDay();
+        $dayEnd   = Carbon::today($timezone)->endOfDay();
+
+        $students = Student::orderBy('class_name')->get(['id', 'class_name']);
+        $totalStudents = $students->count();
+
+        $todayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
+            ->whereIn('type', ['in', 'out'])
+            ->get(['student_id', 'type', 'status']);
+
+        $statusByStudent = [];
+        foreach ($todayAttendances as $att) {
+            if ($att->type === 'out' && in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
+                $statusByStudent[$att->student_id] = $att->status;
+            } elseif ($att->type === 'in' || !isset($statusByStudent[$att->student_id])) {
+                $statusByStudent[$att->student_id] = $att->status;
+            }
+        }
+
+        $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+        $presentToday = 0;
+        $lateToday = 0;
+        $excusedSickToday = 0;
+        $notAttendedToday = 0;
+        $byClass = [];
+
+        foreach ($students as $student) {
+            $cls = trim((string) $student->class_name) ?: 'Tanpa Kelas';
+            if (!isset($byClass[$cls])) {
+                $byClass[$cls] = ['class_name' => $cls, 'total_students' => 0, 'present_today' => 0];
+            }
+            $byClass[$cls]['total_students']++;
+
+            $st = $statusByStudent[$student->id] ?? null;
+            if ($st === null) {
+                $notAttendedToday++;
+            } elseif (in_array($st, $presentStatuses, true)) {
+                $presentToday++;
+                $byClass[$cls]['present_today']++;
+                if ($st === 'late') {
+                    $lateToday++;
+                }
+            } elseif (in_array($st, ['sick', 'excused'], true)) {
+                $excusedSickToday++;
+            } else {
+                $notAttendedToday++;
+            }
+        }
+
+        $attendanceRate = $totalStudents > 0
+            ? round(($presentToday / $totalStudents) * 100, 1)
+            : 0;
+
+        $classAttendance = [];
+        foreach ($byClass as $row) {
+            $rate = $row['total_students'] > 0
+                ? round(($row['present_today'] / $row['total_students']) * 100, 1)
+                : 0;
+            $classAttendance[] = [
+                'class_name'      => $row['class_name'],
+                'total_students'  => $row['total_students'],
+                'present_today'   => $row['present_today'],
+                'attendance_rate' => $rate,
+            ];
+        }
+
+        usort($classAttendance, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate'] ?: strcmp($a['class_name'], $b['class_name']));
+
+        return [
+            'total_students'     => $totalStudents,
+            'present_today'      => $presentToday,
+            'late_today'         => $lateToday,
+            'not_attended_today' => $notAttendedToday,
+            'excused_sick_today' => $excusedSickToday,
+            'attendance_rate'    => $attendanceRate,
+            'class_attendance'   => $classAttendance,
+        ];
+    }
+
     public function stats()
     {
         app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
 
-        return response()->json(cache()->remember('dashboard_stats_overall', 60, function () {
-            $timezone = Setting::get('timezone', 'Asia/Jakarta');
-            $dayStart = Carbon::today($timezone)->startOfDay();
-            $dayEnd   = Carbon::today($timezone)->endOfDay();
-
-            $students = Student::orderBy('class_name')->get(['id', 'class_name']);
-            $totalStudents = $students->count();
-
-            $todayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
-                ->whereIn('type', ['in', 'out'])
-                ->get(['student_id', 'type', 'status']);
-
-            $statusByStudent = [];
-            foreach ($todayAttendances as $att) {
-                if ($att->type === 'out' && in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
-                    $statusByStudent[$att->student_id] = $att->status;
-                } elseif ($att->type === 'in' || !isset($statusByStudent[$att->student_id])) {
-                    $statusByStudent[$att->student_id] = $att->status;
-                }
-            }
-
-            $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
-            $presentToday = 0;
-            $lateToday = 0;
-            $excusedSickToday = 0;
-            $notAttendedToday = 0;
-            $byClass = [];
-
-            foreach ($students as $student) {
-                $cls = trim((string) $student->class_name) ?: 'Tanpa Kelas';
-                if (!isset($byClass[$cls])) {
-                    $byClass[$cls] = ['class_name' => $cls, 'total_students' => 0, 'present_today' => 0];
-                }
-                $byClass[$cls]['total_students']++;
-
-                $st = $statusByStudent[$student->id] ?? null;
-                if ($st === null) {
-                    $notAttendedToday++;
-                } elseif (in_array($st, $presentStatuses, true)) {
-                    $presentToday++;
-                    $byClass[$cls]['present_today']++;
-                    if ($st === 'late') {
-                        $lateToday++;
-                    }
-                } elseif (in_array($st, ['sick', 'excused'], true)) {
-                    $excusedSickToday++;
-                } else {
-                    $notAttendedToday++;
-                }
-            }
-
-            $attendanceRate = $totalStudents > 0
-                ? round(($presentToday / $totalStudents) * 100, 1)
-                : 0;
-
-            $classAttendance = [];
-            foreach ($byClass as $row) {
-                $rate = $row['total_students'] > 0
-                    ? round(($row['present_today'] / $row['total_students']) * 100, 1)
-                    : 0;
-                $classAttendance[] = [
-                    'class_name'      => $row['class_name'],
-                    'total_students'  => $row['total_students'],
-                    'present_today'   => $row['present_today'],
-                    'attendance_rate' => $rate,
-                ];
-            }
-
-            usort($classAttendance, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate'] ?: strcmp($a['class_name'], $b['class_name']));
-
-            return [
-                'total_students'     => $totalStudents,
-                'present_today'      => $presentToday,
-                'late_today'         => $lateToday,
-                'not_attended_today' => $notAttendedToday,
-                'excused_sick_today' => $excusedSickToday,
-                'attendance_rate'    => $attendanceRate,
-                'class_attendance'   => $classAttendance,
-            ];
-        }));
+        return response()->json(cache()->remember('dashboard_stats_overall', 60, fn () => self::computeTodayStats()));
     }
 
     public function today()
@@ -177,6 +180,112 @@ class DashboardController extends Controller
         return $query;
     }
 
+    private function buildConsolidatedAttendanceRows(Request $request): array
+    {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $rawRows = Attendance::with(['student', 'device'])
+            ->when($request->filled('date'), fn ($q) => $q->whereDate('scanned_at', $request->date))
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->whereHas('student', fn ($sq) => $sq->where('name', 'like', "%{$search}%")->orWhere('nisn', 'like', "%{$search}%"));
+            })
+            ->when($request->filled('grade') && $request->grade !== 'all', function ($q) use ($request) {
+                $grade = strtoupper($request->grade);
+                $q->whereHas('student', fn ($sq) => $this->applyGradeFilter($sq, $grade));
+            })
+            ->when($request->filled('class_name') && $request->class_name !== 'all', function ($q) use ($request) {
+                $className = $request->class_name;
+                $q->whereHas('student', fn ($sq) => $this->applyClassFilter($sq, $className));
+            })
+            ->orderBy('scanned_at', 'desc')
+            ->get();
+
+        $grouped = [];
+        foreach ($rawRows as $att) {
+            if (!$att->student) {
+                continue;
+            }
+            $dt = Carbon::parse($att->scanned_at)->timezone($timezone);
+            $dateStr = $dt->format('Y-m-d');
+            $key = $att->student_id . '_' . $dateStr;
+
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'id'                  => $key,
+                    'student_id'          => $att->student_id,
+                    'date'                => $dateStr,
+                    'date_formatted'      => $dt->format('d/m/Y'),
+                    'student'             => $att->student,
+                    'in'                  => null,
+                    'out'                 => null,
+                    'latest_scanned_ts'   => $dt->timestamp,
+                ];
+            }
+
+            if ($dt->timestamp > $grouped[$key]['latest_scanned_ts']) {
+                $grouped[$key]['latest_scanned_ts'] = $dt->timestamp;
+            }
+
+            if ($att->type === 'in' && !$grouped[$key]['in']) {
+                $grouped[$key]['in'] = $att;
+            } elseif ($att->type === 'out' && !$grouped[$key]['out']) {
+                $grouped[$key]['out'] = $att;
+            }
+        }
+
+        $rows = [];
+        foreach ($grouped as $g) {
+            $in = $g['in'];
+            $out = $g['out'];
+
+            $inDevice = $in?->device?->location ?? $in?->device?->name
+                ?? ($in?->source === 'manual' ? 'Manual' : ($in?->source === 'auto_absent' ? 'Sistem Otomatis' : null));
+            $outDevice = $out?->device?->location ?? $out?->device?->name
+                ?? ($out?->source === 'manual' ? 'Manual' : null);
+
+            $deviceLabel = collect([$inDevice, $outDevice])->filter()->unique()->implode(' / ') ?: '-';
+
+            $rows[] = [
+                'id'                  => $g['id'],
+                'student_id'          => $g['student_id'],
+                'date'                => $g['date'],
+                'date_formatted'      => $g['date_formatted'],
+                'student'             => $g['student'],
+                'check_in_time'       => $in?->scanned_at ? Carbon::parse($in->scanned_at)->timezone($timezone)->format('H:i:s') : null,
+                'check_in_status'     => $in?->status,
+                'check_in_photo_url'  => $in?->photo_url,
+                'check_out_time'      => ($out && ($out->actual_checkout_at || $out->scanned_at))
+                    ? Carbon::parse($out->actual_checkout_at ?? $out->scanned_at)->timezone($timezone)->format('H:i:s')
+                    : null,
+                'check_out_status'    => $out?->status,
+                'check_out_photo_url' => $out?->photo_url,
+                'device_label'        => $deviceLabel,
+                'latest_scanned_ts'   => $g['latest_scanned_ts'],
+                'status'              => $in?->status ?? $out?->status,
+                'photo_url'           => $in?->photo_url ?? $out?->photo_url,
+            ];
+        }
+
+        $sort = $request->input('sort', 'newest');
+        usort($rows, function ($a, $b) use ($sort) {
+            return match ($sort) {
+                'name_asc'    => strcmp((string) ($a['student']->name ?? ''), (string) ($b['student']->name ?? '')),
+                'name_desc'   => strcmp((string) ($b['student']->name ?? ''), (string) ($a['student']->name ?? '')),
+                'class_asc'   => strcmp((string) ($a['student']->class_name ?? ''), (string) ($b['student']->class_name ?? '')),
+                'class_desc'  => strcmp((string) ($b['student']->class_name ?? ''), (string) ($a['student']->class_name ?? '')),
+                'status_asc'  => strcmp((string) ($a['status'] ?? ''), (string) ($b['status'] ?? '')),
+                'status_desc' => strcmp((string) ($b['status'] ?? ''), (string) ($a['status'] ?? '')),
+                'device_asc'  => strcmp($a['device_label'], $b['device_label']),
+                'device_desc' => strcmp($b['device_label'], $a['device_label']),
+                'oldest'      => $a['latest_scanned_ts'] <=> $b['latest_scanned_ts'],
+                default       => $b['latest_scanned_ts'] <=> $a['latest_scanned_ts'],
+            };
+        });
+
+        return $rows;
+    }
+
     public function attendance(Request $request)
     {
         app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
@@ -186,18 +295,31 @@ class DashboardController extends Controller
         $cacheKey = 'attendance_list_' . $ver . '_' . md5($request->fullUrl());
 
         return response()->json(cache()->remember($cacheKey, 15, function () use ($request) {
-            $paginated = $this->buildAttendanceQuery($request)->paginate(50)->toArray();
-            $paginated['classes'] = $this->getDistinctClasses();
-            return $paginated;
+            $allRows = $this->buildConsolidatedAttendanceRows($request);
+            $perPage = 50;
+            $page = max(1, (int) $request->input('page', 1));
+            $total = count($allRows);
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $page = min($page, $lastPage);
+            $paged = array_slice($allRows, ($page - 1) * $perPage, $perPage);
+
+            return [
+                'data'         => $paged,
+                'current_page' => $page,
+                'last_page'    => $lastPage,
+                'per_page'     => $perPage,
+                'total'        => $total,
+                'classes'      => $this->getDistinctClasses(),
+            ];
         }));
     }
 
     public function exportAttendance(Request $request)
     {
         $format = strtolower($request->input('format', 'csv'));
-        $rows = $this->buildAttendanceQuery($request)->take(2000)->get();
+        $rows = array_slice($this->buildConsolidatedAttendanceRows($request), 0, 2000);
 
-        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas', 'Jenis', 'Status', 'Perangkat', 'Waktu Scan'];
+        $headers = ['No', 'Tanggal', 'Nama Siswa', 'NISN', 'Kelas', 'Jam Masuk', 'Status Masuk', 'Jam Pulang', 'Status Pulang', 'Perangkat'];
         $statusMap = [
             'present'         => 'HADIR',
             'late'            => 'TERLAMBAT',
@@ -212,15 +334,19 @@ class DashboardController extends Controller
 
         $dataRows = [$headers];
         foreach ($rows as $i => $r) {
+            $inStatus = $r['check_in_status'] ? ($statusMap[$r['check_in_status']] ?? strtoupper((string) $r['check_in_status'])) : '-';
+            $outStatus = $r['check_out_status'] ? ($statusMap[$r['check_out_status']] ?? strtoupper((string) $r['check_out_status'])) : '-';
             $dataRows[] = [
                 $i + 1,
-                $r->student->name ?? '-',
-                $r->student->nisn ?? '-',
-                $r->student->class_name ?? '-',
-                $r->type === 'in' ? 'Masuk' : 'Pulang',
-                $statusMap[$r->status] ?? strtoupper((string) $r->status),
-                $r->device->name ?? '-',
-                $r->scanned_at ? Carbon::parse($r->scanned_at)->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') : '-',
+                $r['date_formatted'],
+                $r['student']->name ?? '-',
+                $r['student']->nisn ?? '-',
+                $r['student']->class_name ?? '-',
+                $r['check_in_time'] ?? '-',
+                $inStatus,
+                $r['check_out_time'] ?? '-',
+                $outStatus,
+                $r['device_label'] ?? '-',
             ];
         }
 
