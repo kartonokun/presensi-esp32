@@ -107,7 +107,7 @@ export default function LoginPage() {
           </div>
           <div>
             <div style={{ fontSize: 24, fontWeight: 900, color: '#0d0d0d', letterSpacing: '-0.02em', lineHeight: 1.05 }}>
-              PresensiIoT
+              SIPEDI
             </div>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#4b5563', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 4 }}>
               SMK Negeri 3 Pandeglang
