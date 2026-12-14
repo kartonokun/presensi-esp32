@@ -72,9 +72,11 @@ class AuthController extends Controller
             'status'  => 'success',
             'token'   => $token,
             'user'    => [
-                'id'    => $user->id,
-                'name'  => $user->name,
-                'email' => $user->email,
+                'id'             => $user->id,
+                'name'           => $user->name,
+                'email'          => $user->email,
+                'role'           => $user->role ?? 'admin',
+                'assigned_class' => $user->assigned_class,
             ],
         ]);
     }
@@ -87,10 +89,13 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
+        $user = $request->user();
         return response()->json([
-            'id'    => $request->user()->id,
-            'name'  => $request->user()->name,
-            'email' => $request->user()->email,
+            'id'             => $user->id,
+            'name'           => $user->name,
+            'email'          => $user->email,
+            'role'           => $user->role ?? 'admin',
+            'assigned_class' => $user->assigned_class,
         ]);
     }
 }

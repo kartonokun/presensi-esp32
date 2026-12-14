@@ -161,7 +161,7 @@ function ProtectedRoute({ title, adminOnly = false, children }) {
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (adminOnly && (user?.role || 'admin') !== 'admin') return <Navigate to="/" replace />;
+  if (adminOnly && user?.role !== 'admin') return <Navigate to="/" replace />;
 
   return <Layout title={title}>{children}</Layout>;
 }

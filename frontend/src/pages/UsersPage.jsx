@@ -17,12 +17,14 @@ export default function UsersPage() {
     admin: 'Administrator',
     wali_kelas: 'Wali Kelas',
     guru_bk: 'Guru BK',
+    guru_piket: 'Guru Piket',
   };
 
   const ROLE_BADGE_CLASSES = {
     admin: 'bg-blue-100 border-blue-600 text-blue-800',
     wali_kelas: 'bg-amber-100 border-amber-600 text-amber-800',
     guru_bk: 'bg-emerald-100 border-emerald-600 text-emerald-800',
+    guru_piket: 'bg-cyan-100 border-cyan-600 text-cyan-800',
   };
 
   const [formModal, setFormModal] = useState({
@@ -318,6 +320,7 @@ export default function UsersPage() {
                   <option value="admin">Administrator</option>
                   <option value="wali_kelas">Wali Kelas</option>
                   <option value="guru_bk">Guru BK</option>
+                  <option value="guru_piket">Guru Piket</option>
                 </select>
               </div>
 

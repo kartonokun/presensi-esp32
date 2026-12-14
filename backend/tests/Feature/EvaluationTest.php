@@ -83,6 +83,11 @@ class EvaluationTest extends TestCase
         $admin = $this->makeAdmin();
         $wali = User::factory()->create(['role' => 'wali_kelas', 'assigned_class' => 'XI TKJ 1']);
         $bk = User::factory()->create(['role' => 'guru_bk']);
+        $piket = User::factory()->create(['role' => 'guru_piket']);
+
+        // Auth /me returns role & assigned_class
+        $this->actingAs($wali)->getJson('/api/me')->assertOk()->assertJsonPath('role', 'wali_kelas');
+        $this->actingAs($piket)->getJson('/api/me')->assertOk()->assertJsonPath('role', 'guru_piket');
 
         // Wali kelas only sees XI TKJ 1 and gets 403 on XII RPL 1
         $this->actingAs($wali)->getJson('/api/evaluations?period_type=monthly&academic_year=2026/2027&month=12')
@@ -95,8 +100,8 @@ class EvaluationTest extends TestCase
         $this->actingAs($wali)->getJson("/api/evaluations/students/{$s2->id}")
             ->assertStatus(403);
 
-        // Wali Kelas & Guru BK cannot access Sistem menus (/api/users, /api/storage, /api/settings)
-        foreach ([$wali, $bk] as $nonAdmin) {
+        // Wali Kelas, Guru BK & Guru Piket cannot access Sistem menus (/api/users, /api/storage, /api/settings)
+        foreach ([$wali, $bk, $piket] as $nonAdmin) {
             $this->actingAs($nonAdmin)->getJson('/api/users')->assertStatus(403);
             $this->actingAs($nonAdmin)->getJson('/api/storage')->assertStatus(403);
             $this->actingAs($nonAdmin)->getJson('/api/settings')->assertStatus(403);

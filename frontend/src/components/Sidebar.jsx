@@ -54,7 +54,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const location = useLocation();
   const isEvalRoute = location.pathname.startsWith('/evaluation');
   const [evalOpen, setEvalOpen] = useState(isEvalRoute);
-  const isAdmin = (user?.role || 'admin') === 'admin';
+  const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
     if (isEvalRoute) setEvalOpen(true);
