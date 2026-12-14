@@ -45,9 +45,9 @@ export default function AiAnalyticsPage() {
   useEffect(() => { fetchRecommendation(); }, []);
 
   const insightCards = [
-    { icon: TrendingDown, bgClass: 'bg-[#f43f5e] text-white', label: 'Kehadiran Rendah', key: 'low_attendance', subtext: 'Siswa terdeteksi' },
-    { icon: UserX, bgClass: 'bg-[#facc15] text-[#0d0d0d]', label: 'Sering Terlambat', key: 'frequently_late', subtext: 'Siswa terdeteksi' },
-    { icon: AlertTriangle, bgClass: 'bg-[#22d3ee] text-[#0d0d0d]', label: 'Perlu Perhatian', key: 'needs_attention', subtext: 'Siswa terdeteksi' },
+    { icon: TrendingDown, bgClass: 'bg-[#f43f5e] text-white', label: 'Kehadiran Rendah', key: 'low_attendance', subtext: 'Murid terdeteksi' },
+    { icon: UserX, bgClass: 'bg-[#facc15] text-[#0d0d0d]', label: 'Sering Terlambat', key: 'frequently_late', subtext: 'Murid terdeteksi' },
+    { icon: AlertTriangle, bgClass: 'bg-[#22d3ee] text-[#0d0d0d]', label: 'Perlu Perhatian', key: 'needs_attention', subtext: 'Murid terdeteksi' },
   ];
 
   return (
@@ -110,7 +110,7 @@ export default function AiAnalyticsPage() {
             {recommendation ? (
               <MarkdownRenderer content={recommendation} />
             ) : (
-              <p className="text-sm font-bold text-gray-500">Klik "Perbarui Analisis" untuk memicu analisis AI kehadiran siswa.</p>
+              <p className="text-sm font-bold text-gray-500">Klik "Perbarui Analisis" untuk memicu analisis AI kehadiran murid.</p>
             )}
           </div>
         )}

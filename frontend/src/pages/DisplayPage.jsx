@@ -24,7 +24,7 @@ export default function DisplayPage() {
     fetchDevices();
     fetchLatest(selectedDeviceId);
 
-    // Polling setiap 2 detik untuk menangkap absensi baru
+    // Polling setiap 2 detik untuk menangkap presensi baru
     const scanInterval = setInterval(() => {
       fetchLatest(selectedDeviceId);
     }, 2000);
@@ -130,7 +130,7 @@ export default function DisplayPage() {
       {/* Header */}
       <div className="h-20 bg-white border-b-4 border-black flex items-center justify-between px-8 shadow-[0_4px_0_#0d0d0d] z-10">
         <div className="flex items-center gap-6">
-          <h1 className="text-3xl font-black tracking-tight uppercase flex-shrink-0">Sistem Absensi Cerdas</h1>
+          <h1 className="text-3xl font-black tracking-tight uppercase flex-shrink-0">Sistem Presensi Cerdas</h1>
           <select 
             value={selectedDeviceId}
             onChange={handleDeviceChange}
@@ -156,7 +156,7 @@ export default function DisplayPage() {
               {/* Photo Area */}
               <div className="w-80 h-80 flex-shrink-0 bg-gray-100 border-[4px] border-black rounded-2xl overflow-hidden relative shadow-[8px_8px_0_#0d0d0d]">
                 {latestScan.photo_url ? (
-                  <img src={latestScan.photo_url} alt="Foto Absen" className="w-full h-full object-cover" />
+                  <img src={latestScan.photo_url} alt="Foto Presensi" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-gray-400">
                     <span className="text-6xl mb-2">📸</span>
@@ -267,7 +267,7 @@ export default function DisplayPage() {
         {/* Right Side: Sidebar recent scans */}
         <div className="w-[400px] flex flex-col bg-white border-[4px] border-black shadow-[8px_8px_0_#0d0d0d] rounded-2xl overflow-hidden">
           <div className="bg-[#0d0d0d] text-white p-6 border-b-[4px] border-black">
-            <h3 className="text-2xl font-black uppercase tracking-wider">Histori Absen</h3>
+            <h3 className="text-2xl font-black uppercase tracking-wider">Histori Presensi</h3>
           </div>
           <div className="p-4 flex flex-col gap-4 overflow-y-auto flex-1">
             {attendances.length === 0 ? (

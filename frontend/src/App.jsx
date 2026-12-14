@@ -182,8 +182,8 @@ function AppRoutes() {
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/display" element={<DisplayPage />} />
       <Route path="/" element={<ProtectedRoute title="Dashboard Presensi"><DashboardPage /></ProtectedRoute>} />
-      <Route path="/attendance" element={<ProtectedRoute title="Data Absensi"><AttendancePage /></ProtectedRoute>} />
-      <Route path="/students" element={<ProtectedRoute title="Manajemen Siswa"><StudentsPage /></ProtectedRoute>} />
+      <Route path="/attendance" element={<ProtectedRoute title="Data Presensi"><AttendancePage /></ProtectedRoute>} />
+      <Route path="/students" element={<ProtectedRoute title="Manajemen Murid"><StudentsPage /></ProtectedRoute>} />
       <Route path="/ai-analytics" element={<ProtectedRoute title="Analitik AI"><AiAnalyticsPage /></ProtectedRoute>} />
       <Route path="/manual-attendance" element={<ProtectedRoute title="Presensi Manual"><ManualAttendancePage /></ProtectedRoute>} />
       <Route path="/evaluation" element={<Navigate to="/evaluation/monthly" replace />} />

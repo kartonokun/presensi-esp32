@@ -41,11 +41,11 @@ class SendAttendanceNotification implements ShouldQueue
         $photoUrl  = $device?->type === 'esp32_cam' ? $this->attendance->photo_url : null;
         $photoLine = $photoUrl ? "📸 Foto Bukti: {$photoUrl}\n" : '';
 
-        $message = "📋 *INFO ABSENSI*\n\n"
+        $message = "📋 *INFO PRESENSI*\n\n"
             . "Yth. Orang Tua/Wali dari *{$student->name}*\n\n"
             . "🏫 Kelas: {$student->class_name}\n"
             . "📌 Status: {$status}\n"
-            . "🚪 Jenis: ABSEN {$type}\n"
+            . "🚪 Jenis: PRESENSI {$type}\n"
             . "🕐 Waktu: {$time} WIB\n"
             . "📅 Tanggal: {$date}\n"
             . $photoLine . "\n"

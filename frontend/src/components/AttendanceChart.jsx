@@ -12,7 +12,7 @@ const CustomTooltip = ({ active, payload, label }) => {
           Kehadiran: {row.attendance_rate ?? 0}%
         </div>
         <div className="text-[11px] font-semibold text-gray-600">
-          {row.present_today ?? 0} dari {row.total_students ?? 0} siswa hadir
+          {row.present_today ?? 0} dari {row.total_students ?? 0} murid hadir
         </div>
       </div>
     );

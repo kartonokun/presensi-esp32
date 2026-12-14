@@ -193,7 +193,7 @@ export default function StorageManagementPage() {
               <div className="flex items-center justify-between border-b-2 border-black pb-3">
                 <h3 className="text-base font-black text-[#0d0d0d]">Pembersihan Storage Aman</h3>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-black bg-[#faf6ef] text-[10px] font-black">
-                  <FolderLock size={11} /> Foto Wajah Siswa Dilindungi ({data.protected.count} file / {data.protected.bytes_human})
+                  <FolderLock size={11} /> Foto Wajah Murid Dilindungi ({data.protected.count} file / {data.protected.bytes_human})
                 </span>
               </div>
 
@@ -232,7 +232,7 @@ export default function StorageManagementPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => askCleanup(item.target, item.label, `Anda akan menjalankan "${item.label}" (${item.info}). Riwayat absensi di database dan foto referensi wajah siswa tetap aman.`)}
+                      onClick={() => askCleanup(item.target, item.label, `Anda akan menjalankan "${item.label}" (${item.info}). Riwayat presensi di database dan foto referensi wajah murid tetap aman.`)}
                       disabled={cleaningTarget === item.target}
                       className="nb-btn nb-btn-rose nb-btn-xs whitespace-nowrap"
                     >
@@ -283,7 +283,7 @@ export default function StorageManagementPage() {
                 </div>
 
                 <p className="text-[11px] font-semibold text-gray-500 leading-relaxed">
-                  Catatan: Pembersihan hanya menghapus file foto bukti sementara di folder <code className="font-mono text-[#6d28d9]">attendances/</code>. Foto referensi wajah siswa di <code className="font-mono text-[#6d28d9]">faces/</code> dan catatan database ({data.database?.students ?? 0} murid, {data.database?.attendances ?? 0} absensi, {data.database?.message_logs ?? 0} log pesan) tidak pernah dihapus.
+                  Catatan: Pembersihan hanya menghapus file foto bukti sementara di folder <code className="font-mono text-[#6d28d9]">attendances/</code>. Foto referensi wajah murid di <code className="font-mono text-[#6d28d9]">faces/</code> dan catatan database ({data.database?.students ?? 0} murid, {data.database?.attendances ?? 0} presensi, {data.database?.message_logs ?? 0} log pesan) tidak pernah dihapus.
                 </p>
 
                 <div className="flex justify-end pt-2">

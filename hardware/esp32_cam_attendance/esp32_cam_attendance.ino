@@ -554,7 +554,7 @@ void handleAttendanceResponse(int httpCode, String body) {
   if (httpCode == 200 && status == "success") {
     String type = extractJsonString(body, "type");
     LOG_PRINTLN("[Absen] Berhasil! " + student + " (" + type + ")");
-    updateLcd(type == "out" ? "Absen Pulang OK!" : "Absen Masuk OK!", student);
+    updateLcd(type == "out" ? "Presensi Plg OK!" : "Presensi Msk OK!", student);
     flashLed(1, 500); // 1x lama = sukses
     return;
   }
@@ -562,7 +562,7 @@ void handleAttendanceResponse(int httpCode, String body) {
   // ── Duplikat ──────────────────────────────────────────────────────────────
   if (status == "duplicate") {
     LOG_PRINTLN("[Absen] Sudah absen: " + message);
-    updateLcd("Sudah Absen!", student.length() > 0 ? student : message);
+    updateLcd("Sudah Presensi!", student.length() > 0 ? student : message);
     flashLed(2, 200); // 2x = duplikat
     return;
   }

@@ -319,7 +319,7 @@ class DashboardController extends Controller
         $format = strtolower($request->input('format', 'csv'));
         $rows = array_slice($this->buildConsolidatedAttendanceRows($request), 0, 2000);
 
-        $headers = ['No', 'Tanggal', 'Nama Siswa', 'NISN', 'Kelas', 'Jam Masuk', 'Status Masuk', 'Jam Pulang', 'Status Pulang', 'Perangkat'];
+        $headers = ['No', 'Tanggal', 'Nama Murid', 'NISN', 'Kelas', 'Jam Masuk', 'Status Masuk', 'Jam Pulang', 'Status Pulang', 'Perangkat'];
         $statusMap = [
             'present'         => 'HADIR',
             'late'            => 'TERLAMBAT',
@@ -603,7 +603,7 @@ class DashboardController extends Controller
         [$start, $end] = $this->resolveWeeklyRange($request, $timezone);
         $recap = $this->computeRecapRange($request, $start, $end);
 
-        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas'];
+        $headers = ['No', 'Nama Murid', 'NISN', 'Kelas'];
         foreach ($recap['days'] as $day) {
             $headers[] = $day['label'] . ($day['is_weekend'] ? ' (Libur)' : '');
         }
@@ -655,7 +655,7 @@ class DashboardController extends Controller
 
         $recap = $this->computeRecapRange($request, $ref, $end);
 
-        $headers = ['No', 'Nama Siswa', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur (Sabtu/Minggu)', 'Kehadiran (%)'];
+        $headers = ['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur (Sabtu/Minggu)', 'Kehadiran (%)'];
         $dataRows = [$headers];
         foreach ($recap['records'] as $i => $rec) {
             $dataRows[] = [
@@ -785,7 +785,7 @@ class DashboardController extends Controller
             return response()->json($students);
         }
 
-        $rows = [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua', 'Sampel Wajah']];
+        $rows = [['No', 'Nama Murid', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua', 'Sampel Wajah']];
         foreach ($students as $i => $s) {
             $poseCount = count($s->getReferencePhotosList());
             $rows[] = [
@@ -799,7 +799,7 @@ class DashboardController extends Controller
             ];
         }
 
-        return $this->streamSpreadsheetDownload($rows, 'data_siswa', $format === 'csv' ? 'csv' : 'xlsx');
+        return $this->streamSpreadsheetDownload($rows, 'data_murid', $format === 'csv' ? 'csv' : 'xlsx');
     }
 
     /**
@@ -858,7 +858,7 @@ class DashboardController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => "$total siswa berhasil dinaikkan kelas (X→XI: {$counts['x_to_xi']}, XI→XII: {$counts['xi_to_xii']}, XII→LULUS: {$counts['xii_to_graduated']}).",
+            'message' => "$total murid berhasil dinaikkan kelas (X→XI: {$counts['x_to_xi']}, XI→XII: {$counts['xi_to_xii']}, XII→LULUS: {$counts['xii_to_graduated']}).",
             'counts'  => $counts,
         ]);
     }
@@ -914,7 +914,7 @@ class DashboardController extends Controller
 
         return response($binary, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="template_siswa.xlsx"',
+            'Content-Disposition' => 'attachment; filename="template_murid.xlsx"',
             'Pragma' => 'no-cache',
             'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
             'Expires' => '0',
@@ -1003,7 +1003,7 @@ class DashboardController extends Controller
                     ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
                     ->exists();
                 if ($rfidConflict) {
-                    $failed[] = "Baris $rowNum (RFID $rfidUid): RFID UID sudah dipakai siswa lain.";
+                    $failed[] = "Baris $rowNum (RFID $rfidUid): RFID UID sudah dipakai murid lain.";
                     continue;
                 }
             }
@@ -1026,8 +1026,8 @@ class DashboardController extends Controller
         }
 
         $parts = [];
-        if ($imported > 0) $parts[] = "$imported siswa baru ditambahkan";
-        if ($updated > 0) $parts[] = "$updated siswa diperbarui";
+        if ($imported > 0) $parts[] = "$imported murid baru ditambahkan";
+        if ($updated > 0) $parts[] = "$updated murid diperbarui";
         $summary = $parts ? implode(', ', $parts) . '.' : 'Tidak ada data yang diimpor.';
 
         return response()->json([

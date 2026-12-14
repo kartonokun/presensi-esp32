@@ -221,7 +221,7 @@ export default function StudentsPage() {
       addToast({ type: 'success', title: 'Berhasil', message: `Data ${name} berhasil dihapus.` });
       fetchStudents();
     } catch {
-      addToast({ type: 'error', title: 'Gagal', message: 'Tidak dapat menghapus data siswa.' });
+      addToast({ type: 'error', title: 'Gagal', message: 'Tidak dapat menghapus data murid.' });
     }
   };
 
@@ -238,7 +238,7 @@ export default function StudentsPage() {
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.setAttribute('download', 'data_siswa.xlsx');
+        link.setAttribute('download', 'data_murid.xlsx');
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -252,14 +252,14 @@ export default function StudentsPage() {
       const list = Array.isArray(res.data) ? res.data : students;
       const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
       doc.setFontSize(14);
-      doc.text('Daftar Data Siswa', 14, 14);
+      doc.text('Daftar Data Murid', 14, 14);
       doc.setFontSize(9);
       const classFilterLabel = studentClass !== 'all' ? studentClass : (grade === 'all' ? 'Semua' : grade);
-      doc.text(`Filter Kelas: ${classFilterLabel} | Total: ${list.length} siswa | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 20);
+      doc.text(`Filter Kelas: ${classFilterLabel} | Total: ${list.length} murid | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 20);
 
       autoTable(doc, {
         startY: 25,
-        head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua']],
+        head: [['No', 'Nama Murid', 'NISN', 'Kelas', 'RFID UID', 'No. WA Orang Tua']],
         body: list.map((s, i) => [
           i + 1,
           s.name,
@@ -271,9 +271,9 @@ export default function StudentsPage() {
         styles: { fontSize: 8 },
         headStyles: { fillColor: [109, 40, 217] },
       });
-      doc.save('data_siswa.pdf');
+      doc.save('data_murid.pdf');
     } catch {
-      addToast({ type: 'error', title: 'Gagal', message: 'Gagal mengunduh data siswa.' });
+      addToast({ type: 'error', title: 'Gagal', message: 'Gagal mengunduh data murid.' });
     }
   };
 
@@ -287,7 +287,7 @@ export default function StudentsPage() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', 'template_siswa.xlsx');
+      link.setAttribute('download', 'template_murid.xlsx');
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -372,8 +372,8 @@ export default function StudentsPage() {
       {/* Page Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Manajemen Siswa</h2>
-          <p className="text-sm font-semibold text-gray-500 mt-0.5">Kelola data siswa, RFID UID, dan informasi orang tua</p>
+          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Manajemen Murid</h2>
+          <p className="text-sm font-semibold text-gray-500 mt-0.5">Kelola data murid, RFID UID, dan informasi orang tua</p>
         </div>
 
         <div className="flex flex-wrap gap-3 text-sm">
@@ -401,7 +401,7 @@ export default function StudentsPage() {
             onClick={openAddModal}
             className="nb-btn nb-btn-primary nb-btn-md"
           >
-            <Plus size={15} /> Tambah Siswa
+            <Plus size={15} /> Tambah Murid
           </button>
         </div>
       </div>
@@ -410,7 +410,7 @@ export default function StudentsPage() {
       <div className="nb-card p-6">
         <form onSubmit={handleSearch} className="flex gap-4 items-end flex-wrap">
           <div className="flex-1 min-w-[280px]">
-            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Siswa</label>
+            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Murid</label>
             <div className="relative">
               <input className="nb-input pl-11 h-[44px] w-full" placeholder="Nama, NISN, atau kelas..." value={search} onChange={e => setSearch(e.target.value)} />
             </div>
@@ -429,8 +429,8 @@ export default function StudentsPage() {
               <Users size={16} className="text-white" />
             </div>
             <div>
-              <div className="text-base font-extrabold text-[#0d0d0d]">Daftar Siswa</div>
-              <div className="text-xs font-bold text-gray-500">{students.length} siswa ditampilkan</div>
+              <div className="text-base font-extrabold text-[#0d0d0d]">Daftar Murid</div>
+              <div className="text-xs font-bold text-gray-500">{students.length} murid ditampilkan</div>
             </div>
           </div>
 
@@ -453,7 +453,7 @@ export default function StudentsPage() {
               value={studentClass}
               onChange={(e) => setStudentClass(e.target.value)}
               className="w-full sm:w-auto min-w-[155px] h-10 px-3 border-[2.5px] border-black rounded-lg text-xs font-bold bg-white text-[#0d0d0d] shadow-[2px_2px_0_#0d0d0d] focus:outline-none cursor-pointer"
-              aria-label="Pilih Kelas Siswa"
+              aria-label="Pilih Kelas Murid"
             >
               <option value="all">Semua Kelas</option>
               {filteredClassOptions.map(cls => (
@@ -467,7 +467,7 @@ export default function StudentsPage() {
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
                 className="w-full sm:w-auto min-w-[175px] h-10 px-3 border-[2.5px] border-black rounded-lg text-xs font-bold bg-white text-[#0d0d0d] shadow-[2px_2px_0_#0d0d0d] focus:outline-none cursor-pointer"
-                aria-label="Urutkan Data Siswa"
+                aria-label="Urutkan Data Murid"
               >
                 <option value="name_asc">Nama: A → Z</option>
                 <option value="name_desc">Nama: Z → A</option>
@@ -481,7 +481,7 @@ export default function StudentsPage() {
               type="button"
               onClick={() => handleExportStudents('pdf')}
               className="nb-btn nb-btn-rose nb-btn-xs h-10 px-3"
-              title="Unduh Data Siswa (PDF)"
+              title="Unduh Data Murid (PDF)"
             >
               <FileText size={14} /> PDF
             </button>
@@ -489,7 +489,7 @@ export default function StudentsPage() {
               type="button"
               onClick={() => handleExportStudents('xlsx')}
               className="nb-btn nb-btn-yellow nb-btn-xs h-10 px-3"
-              title="Unduh Data Siswa (Excel)"
+              title="Unduh Data Murid (Excel)"
             >
               <FileSpreadsheet size={14} /> Excel
             </button>
@@ -505,7 +505,7 @@ export default function StudentsPage() {
                   className="cursor-pointer select-none hover:underline"
                   title="Klik untuk urutkan A-Z / Z-A"
                 >
-                  Nama Siswa {sort === 'name_asc' ? '↑' : sort === 'name_desc' ? '↓' : ''}
+                  Nama Murid {sort === 'name_asc' ? '↑' : sort === 'name_desc' ? '↓' : ''}
                 </th>
                 <th>NISN</th>
                 <th
@@ -530,12 +530,12 @@ export default function StudentsPage() {
                       <div className="w-20 h-20 bg-[#ffed4a] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-5">
                         <Users size={36} className="text-[#0d0d0d]" />
                       </div>
-                      <h3 className="text-xl font-black text-[#0d0d0d] mb-2">Belum Ada Data Siswa</h3>
+                      <h3 className="text-xl font-black text-[#0d0d0d] mb-2">Belum Ada Data Murid</h3>
                       <p className="text-gray-500 font-bold text-sm max-w-sm mb-6">
-                        Data siswa masih kosong. Silakan tambah data siswa untuk mulai merekam absensi menggunakan kartu RFID.
+                        Data murid masih kosong. Silakan tambah data murid untuk mulai merekam presensi menggunakan kartu RFID.
                       </p>
                       <button onClick={openAddModal} className="nb-btn nb-btn-primary nb-btn-xl">
-                        <Plus size={18} /> Tambah Data Siswa
+                        <Plus size={18} /> Tambah Data Murid
                       </button>
                     </div>
                   </td>
@@ -581,7 +581,7 @@ export default function StudentsPage() {
           <div className="bg-[#f2ede4] w-full max-w-lg border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white">
               <h3 className="text-xl font-black text-[#0d0d0d]">
-                {formModal.mode === 'add' ? 'Tambah Siswa Baru' : 'Edit Data Siswa'}
+                {formModal.mode === 'add' ? 'Tambah Murid Baru' : 'Edit Data Murid'}
               </h3>
               <button
                 onClick={() => setFormModal(prev => ({ ...prev, isOpen: false }))}
@@ -721,7 +721,7 @@ export default function StudentsPage() {
 
           <div className="bg-[#f2ede4] w-full max-w-lg border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200 flex flex-col max-h-[85vh]">
             <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white flex-shrink-0">
-              <h3 className="text-xl font-black text-[#0d0d0d]">Import Siswa dari Excel</h3>
+              <h3 className="text-xl font-black text-[#0d0d0d]">Import Murid dari Excel</h3>
               <button
                 disabled={importModal.importing}
                 onClick={() => setImportModal(prev => ({ ...prev, isOpen: false }))}
@@ -733,7 +733,7 @@ export default function StudentsPage() {
 
             <form onSubmit={handleCsvImport} className="p-6 flex-1 overflow-y-auto space-y-5 flex flex-col">
               <div className="p-4 bg-[#ffe70f]/20 border-[2px] border-black rounded-xl text-xs font-bold text-gray-700 leading-relaxed">
-                💡 <strong>Petunjuk:</strong> Unduh template Excel (<code>.xlsx</code>) terlebih dahulu, isi data siswa, lalu unggah kembali. Jika <strong>NISN</strong> sudah terdaftar, data siswa lama akan otomatis diperbarui/ditimpa. Kolom RFID &amp; No WA bersifat opsional.
+                💡 <strong>Petunjuk:</strong> Unduh template Excel (<code>.xlsx</code>) terlebih dahulu, isi data murid, lalu unggah kembali. Jika <strong>NISN</strong> sudah terdaftar, data murid lama akan otomatis diperbarui/ditimpa. Kolom RFID &amp; No WA bersifat opsional.
               </div>
 
               <div className="space-y-2">
@@ -790,8 +790,8 @@ export default function StudentsPage() {
         isOpen={deleteModal.isOpen}
         onClose={() => setDeleteModal({ ...deleteModal, isOpen: false })}
         onConfirm={handleDeleteConfirm}
-        title="Hapus Siswa"
-        message={`Apakah Anda yakin ingin menghapus data siswa "${deleteModal.studentName}"? Riwayat absensi siswa ini juga akan ikut terhapus.`}
+        title="Hapus Murid"
+        message={`Apakah Anda yakin ingin menghapus data murid "${deleteModal.studentName}"? Riwayat presensi murid ini juga akan ikut terhapus.`}
         confirmText="Ya, Hapus"
         cancelText="Batal"
         type="danger"
@@ -824,7 +824,7 @@ export default function StudentsPage() {
 
               {promoteModal.loading ? (
                 <div className="py-6 flex items-center justify-center gap-2 text-sm font-bold text-gray-500">
-                  <Loader2 size={18} className="animate-spin" /> Menghitung data siswa...
+                  <Loader2 size={18} className="animate-spin" /> Menghitung data murid...
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -854,7 +854,7 @@ export default function StudentsPage() {
                           />
                           <span className="text-sm font-black text-[#0d0d0d]">{item.label}</span>
                         </span>
-                        <span className={`nb-badge border-black ${item.badge}`}>{item.count} siswa</span>
+                        <span className={`nb-badge border-black ${item.badge}`}>{item.count} murid</span>
                       </label>
                     );
                   })}

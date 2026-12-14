@@ -373,7 +373,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
         <div className="nb-card p-5 bg-white">
           <div className="text-xs font-black uppercase text-gray-500">Total Murid</div>
           <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.total_students ?? 0}</div>
-          <div className="text-[11px] font-semibold text-gray-500 mt-1">Data siswa aktual</div>
+          <div className="text-[11px] font-semibold text-gray-500 mt-1">Data murid aktual</div>
         </div>
         <div className="nb-card p-5 bg-emerald-50">
           <div className="text-xs font-black uppercase text-emerald-700">Kategori Sangat Baik</div>

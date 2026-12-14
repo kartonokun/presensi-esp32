@@ -335,7 +335,7 @@ void handleAttendanceResponse(String response, int code) {
     String studentName = extractJsonValue(response, "\"student\":\"");
 
     if (studentName.length() == 0)
-      studentName = "Siswa";
+      studentName = "Murid";
 
     if (status == "success") {
       // Normal successful attendance
@@ -345,7 +345,7 @@ void handleAttendanceResponse(String response, int code) {
       triggerSuccessFeedback();
     } else if (status == "duplicate") {
       // Already checked in/out today with same type
-      updateLcd(studentName, message.length() > 0 ? message : "SUDAH ABSEN");
+      updateLcd(studentName, message.length() > 0 ? message : "SUDAH PRESENSI");
       triggerWarningFeedback(); // Different beep pattern
     } else if (status == "warning") {
       // Warning: belum masuk hari ini
@@ -355,13 +355,13 @@ void handleAttendanceResponse(String response, int code) {
       // Fallback: respons HTTP 200 tanpa status valid dianggap gagal/error
       String errMsg =
           message.length() > 0 ? mapErrorMessage(message) : "Resp Tdk Valid";
-      updateLcd("ABSEN GAGAL!", errMsg);
+      updateLcd("PRESENSI GAGAL!", errMsg);
       triggerErrorFeedback();
     }
   } else {
     String errorMsg = extractJsonValue(response, "\"message\":\"");
     String displayMsg = mapErrorMessage(errorMsg);
-    updateLcd("ABSEN GAGAL!", displayMsg);
+    updateLcd("PRESENSI GAGAL!", displayMsg);
     triggerErrorFeedback();
   }
 }

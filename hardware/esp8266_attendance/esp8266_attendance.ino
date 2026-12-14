@@ -228,7 +228,7 @@ void sendAttendance(String uid) {
 
     if (httpResponseCode == 200) {
       // Parsing sederhana nama siswa dari JSON response
-      String studentName = "Siswa";
+      String studentName = "Murid";
       int nameIdx = response.indexOf("\"student\":\"");
       if (nameIdx != -1) {
         int start = nameIdx + 11;
@@ -237,13 +237,13 @@ void sendAttendance(String uid) {
           studentName = response.substring(start, end);
         }
       }
-      updateLcd(studentName, "ABSEN BERHASIL");
+      updateLcd(studentName, "PRESENSI SUKSES");
       digitalWrite(LED_GREEN, HIGH);
       beep(100); delay(100); beep(100);
       delay(1000);
       digitalWrite(LED_GREEN, LOW);
     } else {
-      String errorMsg = "Absen Gagal";
+      String errorMsg = "Presensi Gagal";
       int msgIdx = response.indexOf("\"message\":\"");
       if (msgIdx != -1) {
         int start = msgIdx + 11;
@@ -252,7 +252,7 @@ void sendAttendance(String uid) {
           errorMsg = response.substring(start, end);
         }
       }
-      updateLcd("ABSEN GAGAL!", errorMsg);
+      updateLcd("PRESENSI GAGAL!", errorMsg);
       beep(1000);
       delay(1000);
     }

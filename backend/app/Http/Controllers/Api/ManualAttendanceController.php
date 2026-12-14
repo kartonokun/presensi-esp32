@@ -152,7 +152,7 @@ class ManualAttendanceController extends Controller
             'remote_learning' => 'PJJ',
             'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
             'absent'          => 'ALPA',
-            'unrecorded'      => 'BELUM ABSEN',
+            'unrecorded'      => 'BELUM PRESENSI',
         ];
 
         $students = $this->buildStudentQuery($request)->orderBy('class_name')->orderBy('name')->get();

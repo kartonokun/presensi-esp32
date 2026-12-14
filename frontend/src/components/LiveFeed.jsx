@@ -115,7 +115,7 @@ export default function LiveFeed({ initialFeed = [] }) {
           <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-2 flex-1">
             <Clock size={32} strokeWidth={1.5} />
             <div className="text-sm font-bold text-gray-600">Belum ada aktivitas</div>
-            <div className="text-xs font-semibold text-gray-400">Data absensi hari ini akan muncul di sini</div>
+            <div className="text-xs font-semibold text-gray-400">Data presensi hari ini akan muncul di sini</div>
           </div>
         ) : (
           feed.map((item, i) => <FeedItem key={item.id ?? i} item={item} />)

@@ -5,8 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 
 const navBeforeEval = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/attendance', icon: ClipboardList, label: 'Data Absensi' },
-  { to: '/students', icon: Users, label: 'Data Siswa' },
+  { to: '/attendance', icon: ClipboardList, label: 'Data Presensi' },
+  { to: '/students', icon: Users, label: 'Data Murid' },
   { to: '/manual-attendance', icon: ClipboardCheck, label: 'Presensi Manual' },
 ];
 
@@ -84,7 +84,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             </div>
             <div>
               <div className="text-sm font-extrabold text-[#0d0d0d]">PresensiIoT</div>
-              <div className="text-[11px] font-semibold text-[#0d0d0d]/60">Sistem Absensi Cerdas</div>
+              <div className="text-[11px] font-semibold text-[#0d0d0d]/60">Sistem Presensi Cerdas</div>
             </div>
           </div>
           <button

@@ -184,7 +184,7 @@ export default function SettingsPage() {
     <div className={`space-y-8 animate-fade-in mx-auto pb-12 ${activeTab === 'calendar' ? 'max-w-6xl' : 'max-w-4xl'}`}>
       <div>
         <h2 className="text-3xl font-black text-[#0d0d0d] tracking-tight">Pengaturan Sistem</h2>
-        <p className="text-sm font-bold text-gray-500 mt-1">Konfigurasi operasional dan integrasi sistem absensi</p>
+        <p className="text-sm font-bold text-gray-500 mt-1">Konfigurasi operasional dan integrasi sistem presensi</p>
       </div>
 
       {/* Tabs */}

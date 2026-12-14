@@ -51,7 +51,7 @@ export default function DashboardPage() {
   }, []);
 
   const statCards = [
-    { label: 'Total Siswa', value: stats.total_students ?? 0, subtext: 'Siswa aktif terdaftar', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
+    { label: 'Total Murid', value: stats.total_students ?? 0, subtext: 'Murid aktif terdaftar', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
     { label: 'Hadir Hari Ini', value: stats.present_today ?? 0, subtext: 'Sudah melakukan presensi', icon: ClipboardCheck, bgColor: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
     { label: 'Terlambat', value: stats.late_today ?? 0, subtext: 'Kedisiplinan waktu hari ini', icon: AlertTriangle, bgColor: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
     { label: 'Belum Presensi', value: stats.not_attended_today ?? 0, subtext: 'Perlu tindak lanjut piket', icon: UserX, bgColor: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white' },

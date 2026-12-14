@@ -320,7 +320,7 @@ export default function DevicesPage() {
         onClose={() => setDeleteModal({ ...deleteModal, isOpen: false })}
         onConfirm={handleDeleteConfirm}
         title="Hapus Perangkat"
-        message={`Hapus perangkat "${deleteModal.deviceName}"? ESP32 yang menggunakan token ini tidak akan bisa scan absensi.`}
+        message={`Hapus perangkat "${deleteModal.deviceName}"? ESP32 yang menggunakan token ini tidak akan bisa scan presensi.`}
         confirmText="Ya, Hapus"
         cancelText="Batal"
         type="danger"

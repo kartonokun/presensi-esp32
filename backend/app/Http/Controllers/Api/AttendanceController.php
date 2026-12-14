@@ -118,7 +118,7 @@ class AttendanceController extends Controller
         if ($existingSameType && !$upgradingAutoAbsent) {
             return response()->json([
                 'status'     => 'duplicate',
-                'message'    => $type === 'in' ? 'Sudah absen pagi' : 'Sudah absen sore',
+                'message'    => $type === 'in' ? 'Sudah presensi pagi' : 'Sudah presensi sore',
                 'student'    => $student->name,
                 'type'       => $type,
                 'scanned_at' => $now->toTimeString(),
@@ -129,7 +129,7 @@ class AttendanceController extends Controller
         if ($type === 'out' && !$hasValidCheckIn) {
             return response()->json([
                 'status'     => 'warning',
-                'message'    => 'Belum masuk hari ini',
+                'message'    => 'Belum presensi',
                 'student'    => $student->name,
                 'type'       => $type,
                 'scanned_at' => $now->toTimeString(),
@@ -218,7 +218,7 @@ class AttendanceController extends Controller
 
         return response()->json([
             'status'     => 'success',
-            'message'    => $type === 'in' ? 'Absen masuk berhasil' : 'Absen pulang berhasil',
+            'message'    => $type === 'in' ? 'Presensi masuk berhasil' : 'Presensi pulang berhasil',
             'student'    => $student->name,
             'type'       => $type,
             'scanned_at' => $now->toTimeString(),

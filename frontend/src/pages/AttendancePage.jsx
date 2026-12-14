@@ -259,7 +259,7 @@ export default function AttendancePage() {
 
       autoTable(doc, {
         startY: 25,
-        head: [['No', 'Tanggal', 'Nama Siswa', 'NISN', 'Kelas', 'Absen Masuk', 'Status Masuk', 'Absen Pulang', 'Status Pulang', 'Perangkat']],
+        head: [['No', 'Tanggal', 'Nama Murid', 'NISN', 'Kelas', 'Presensi Masuk', 'Status Masuk', 'Presensi Pulang', 'Status Pulang', 'Perangkat']],
         body: rows.map((r, i) => [
           i + 1,
           r.date_formatted ?? '-',
@@ -303,7 +303,7 @@ export default function AttendancePage() {
     doc.text(`Periode: ${formatDMY(weeklyData.start_date || weekStart)} s/d ${formatDMY(weeklyData.end_date || weekEnd)} (Sabtu & Minggu = LIBUR)`, 14, 20);
 
     const head = [
-      'No', 'Nama Siswa', 'Kelas',
+      'No', 'Nama Murid', 'Kelas',
       ...weeklyData.days.map(d => `${d.day_short}\n${formatDMY(d.date)}${d.is_weekend ? '\n(Libur)' : ''}`),
       'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran',
     ];
@@ -354,7 +354,7 @@ export default function AttendancePage() {
 
     autoTable(doc, {
       startY: 25,
-      head: [['No', 'Nama Siswa', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran']],
+      head: [['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran']],
       body: monthlyData.records.map((rec, i) => [
         i + 1,
         rec.name,
@@ -380,7 +380,7 @@ export default function AttendancePage() {
       {/* Page Header + Tab Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Data Absensi</h2>
+          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Data Presensi</h2>
           <p className="text-sm font-semibold text-gray-500 mt-0.5">
             Log kehadiran harian, rekapitulasi mingguan, dan rekapitulasi bulanan
           </p>
@@ -412,7 +412,7 @@ export default function AttendancePage() {
         {activeTab === 'daily' ? (
           <form onSubmit={handleSearch} className="flex gap-3 flex-wrap items-end">
             <div className="flex-1 min-w-[220px]">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Siswa</label>
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Murid</label>
               <input
                 className="nb-input h-[42px] w-full"
                 placeholder="Nama atau NISN..."
@@ -471,7 +471,7 @@ export default function AttendancePage() {
         ) : (
           <form onSubmit={handleSearch} className="flex gap-3 flex-wrap items-end">
             <div className="flex-1 min-w-[180px]">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Siswa</label>
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">Cari Murid</label>
               <input
                 className="nb-input h-[42px] w-full"
                 placeholder="Nama, NISN, atau kelas..."
@@ -592,11 +592,11 @@ export default function AttendancePage() {
                 <tr>
                   <th className="w-12 text-center">#</th>
                   <SortHeader label="Tanggal" ascKey="oldest" descKey="newest" currentSort={dailySort} onSort={setDailySort} />
-                  <SortHeader label="Nama Siswa" ascKey="name_asc" descKey="name_desc" currentSort={dailySort} onSort={setDailySort} />
+                  <SortHeader label="Nama Murid" ascKey="name_asc" descKey="name_desc" currentSort={dailySort} onSort={setDailySort} />
                   <SortHeader label="Kelas" ascKey="class_asc" descKey="class_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <SortHeader label="Absen Masuk" ascKey="status_asc" descKey="status_desc" currentSort={dailySort} onSort={setDailySort} />
+                  <SortHeader label="Presensi Masuk" ascKey="status_asc" descKey="status_desc" currentSort={dailySort} onSort={setDailySort} />
                   <th className="text-center">Foto Masuk</th>
-                  <th>Absen Pulang</th>
+                  <th>Presensi Pulang</th>
                   <th className="text-center">Foto Pulang</th>
                   <SortHeader label="Perangkat" ascKey="device_asc" descKey="device_desc" currentSort={dailySort} onSort={setDailySort} />
                 </tr>
@@ -611,7 +611,7 @@ export default function AttendancePage() {
                         <div className="w-16 h-16 bg-[#6d28d9] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-4">
                           <Calendar size={30} className="text-white" />
                         </div>
-                        <h3 className="text-lg font-black text-[#0d0d0d] mb-1">Belum Ada Log Absensi</h3>
+                        <h3 className="text-lg font-black text-[#0d0d0d] mb-1">Belum Ada Log Presensi</h3>
                         <p className="text-gray-500 font-bold text-sm max-w-sm">
                           Belum ada riwayat pemindaian RFID pada tanggal atau filter pencarian yang Anda pilih.
                         </p>
@@ -746,7 +746,7 @@ export default function AttendancePage() {
               <thead>
                 <tr>
                   <th className="w-12 text-center">#</th>
-                  <SortHeader label="Nama Siswa" ascKey="name_asc" descKey="name_desc" currentSort={recapSort} onSort={setRecapSort} />
+                  <SortHeader label="Nama Murid" ascKey="name_asc" descKey="name_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="Kelas" ascKey="class_asc" descKey="class_desc" currentSort={recapSort} onSort={setRecapSort} />
                   {weeklyData.days.map(d => (
                     <th key={d.date} className={`text-center text-[11px] whitespace-nowrap ${d.is_weekend ? 'bg-gray-200 text-gray-700' : ''}`}>
@@ -769,7 +769,7 @@ export default function AttendancePage() {
                 ) : weeklyData.records.length === 0 ? (
                   <tr>
                     <td colSpan={10 + (weeklyData.days?.length || 7)} className="p-10 text-center text-sm font-bold text-gray-400">
-                      Tidak ada data siswa ditemukan untuk periode ini.
+                      Tidak ada data murid ditemukan untuk periode ini.
                     </td>
                   </tr>
                 ) : weeklyData.records.map((rec, i) => (
@@ -848,7 +848,7 @@ export default function AttendancePage() {
               <thead>
                 <tr>
                   <th className="w-12 text-center">#</th>
-                  <SortHeader label="Nama Siswa" ascKey="name_asc" descKey="name_desc" currentSort={recapSort} onSort={setRecapSort} />
+                  <SortHeader label="Nama Murid" ascKey="name_asc" descKey="name_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="NISN" ascKey="nisn_asc" descKey="nisn_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="Kelas" ascKey="class_asc" descKey="class_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="Hari Kerja" ascKey="work_asc" descKey="work_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
@@ -867,7 +867,7 @@ export default function AttendancePage() {
                 ) : monthlyData.records.length === 0 ? (
                   <tr>
                     <td colSpan={12} className="p-10 text-center text-sm font-bold text-gray-400">
-                      Tidak ada data siswa ditemukan untuk bulan ini.
+                      Tidak ada data murid ditemukan untuk bulan ini.
                     </td>
                   </tr>
                 ) : monthlyData.records.map((rec, i) => (

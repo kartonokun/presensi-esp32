@@ -4,7 +4,7 @@ function normalizeContent(text) {
   return text
     .replace(/\r\n/g, '\n')
     .replace(/(?:Walikelas\s*\/\s*)?Kesiswaan\s*\/\s*BK/gi, 'Walikelas/Kesiswaan/BK')
-    .replace(/\b(?:Siswa\s*\/\s*Peserta\s*Didik|Peserta\s*Didik|Siswa)\b/gi, 'Murid');
+    .replace(/\b(?:Murid\s*\/\s*Peserta\s*Didik|Peserta\s*Didik|Murid)\b/gi, 'Murid');
 }
 
 function renderInline(text) {
