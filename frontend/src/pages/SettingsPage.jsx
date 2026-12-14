@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace, PlugZap, CheckCircle2, XCircle, Calendar } from 'lucide-react';
+import { Settings, Save, Clock, MapPin, Loader2, KeyRound, Eye, EyeOff, ShieldCheck, AlertCircle, ScanFace, PlugZap, CheckCircle2, XCircle } from 'lucide-react';
 import api from '../lib/api';
 import { useToast } from '../contexts/ToastContext';
 import Skeleton from '../components/Skeleton';
-import AcademicCalendarTab from '../components/AcademicCalendarTab';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState('general'); // 'general' | 'apikeys'
@@ -181,7 +180,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className={`space-y-8 animate-fade-in mx-auto pb-12 ${activeTab === 'calendar' ? 'max-w-6xl' : 'max-w-4xl'}`}>
+    <div className="space-y-8 animate-fade-in mx-auto pb-12 max-w-4xl">
       <div>
         <h2 className="text-3xl font-black text-[#0d0d0d] tracking-tight">Pengaturan Sistem</h2>
         <p className="text-sm font-bold text-gray-500 mt-1">Konfigurasi operasional dan integrasi sistem presensi</p>
@@ -200,12 +199,6 @@ export default function SettingsPage() {
           className={`nb-btn nb-btn-md ${activeTab === 'apikeys' ? 'bg-[#7C3AED] text-white border-2 border-black shadow-[3px_3px_0px_#000000]' : 'bg-white text-black border-2 border-black shadow-[3px_3px_0px_#000000]'}`}
         >
           <KeyRound size={16} /> Kunci API Integrasi
-        </button>
-        <button
-          onClick={() => setActiveTab('calendar')}
-          className={`nb-btn nb-btn-md ${activeTab === 'calendar' ? 'bg-[#7C3AED] text-white border-2 border-black shadow-[3px_3px_0px_#000000]' : 'bg-white text-black border-2 border-black shadow-[3px_3px_0px_#000000]'}`}
-        >
-          <Calendar size={16} /> Kalender Akademik &amp; Hari Libur
         </button>
       </div>
 
@@ -325,9 +318,6 @@ export default function SettingsPage() {
           </form>
         </div>
       )}
-
-      {/* Academic Calendar & Holidays Tab */}
-      {activeTab === 'calendar' && <AcademicCalendarTab />}
 
       {/* API Keys Tab */}
       {activeTab === 'apikeys' && (

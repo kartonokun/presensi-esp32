@@ -113,6 +113,7 @@ const unsigned long HEARTBEAT_INTERVAL = 60000; // 60 detik saat online
 const unsigned long HEARTBEAT_RETRY_INTERVAL =
     10000; // 10 detik saat server terputus
 bool serverOnline = false;
+uint8_t heartbeatFailCount = 0;
 
 // --- PINOUT KAMERA (AI-THINKER) ---
 #define PWDN_GPIO_NUM 32
@@ -386,7 +387,9 @@ void connectToWiFi() {
   LOG_PRINT("[WiFi] Menghubungkan ke: ");
   LOG_PRINTLN(ssid);
   updateLcd("Presensi IoT CAM", "Konek WiFi...");
+  WiFi.mode(WIFI_STA);
   WiFi.disconnect(true);
+  WiFi.setSleep(false);
   WiFi.begin(ssid, password);
 
   int attempt = 0;
@@ -439,30 +442,42 @@ bool sendDeviceOnline() {
     return false;
   }
 
-  WiFiClientSecure secureClient;
-  HTTPClient http;
-  beginHttpRequest(http, secureClient, heartbeatUrl);
-  http.setTimeout(5000);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Device-Token", deviceToken);
-  String payload = "{\"status\":\"online\",\"ip_address\":\"" +
-                   WiFi.localIP().toString() + "\"}";
-  int code = http.POST(payload);
-  LOG_PRINTF("[Heartbeat] POST %s -> %d (ESP IP: %s)\n", heartbeatUrl, code,
-             WiFi.localIP().toString().c_str());
-  http.end();
+  int code = -1;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    WiFiClientSecure secureClient;
+    HTTPClient http;
+    beginHttpRequest(http, secureClient, heartbeatUrl);
+    http.setReuse(false);
+    http.setTimeout(10000);
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("X-Device-Token", deviceToken);
+    String payload = "{\"status\":\"online\",\"ip_address\":\"" +
+                     WiFi.localIP().toString() + "\"}";
+    code = http.POST(payload);
+    LOG_PRINTF("[Heartbeat] POST %s -> %d (ESP IP: %s)\n", heartbeatUrl, code,
+               WiFi.localIP().toString().c_str());
+    http.end();
+    if (code > 0)
+      break;
+    delay(250);
+  }
 
   if (code == 200) {
+    heartbeatFailCount = 0;
     serverOnline = true;
     return true;
   } else if (code <= 0) {
-    serverOnline = false;
-    updateLcd("Net/Svr TdkCocok", hbHost);
-    flashLed(3, 120);
+    if (heartbeatFailCount < 255)
+      heartbeatFailCount++;
+    // Jangan langsung ubah LCD & bunyi bip pada gangguan jaringan sesaat
+    if (heartbeatFailCount >= 3) {
+      serverOnline = false;
+      updateLcd("Koneksi Terputus", "Menghubungkan...");
+    }
   } else {
+    heartbeatFailCount = 0;
     serverOnline = false;
     updateLcd("Server Error!", "HTTP Code: " + String(code));
-    flashLed(3, 120);
   }
   return false;
 }
@@ -622,50 +637,75 @@ void sendAttendanceWithPhoto(String uid, camera_fb_t *fb) {
   memcpy(postBuf + head.length(), fb->buf, fb->len);
   memcpy(postBuf + head.length() + fb->len, tail.c_str(), tail.length());
 
-  WiFiClientSecure secureClient;
-  HTTPClient http;
-  beginHttpRequest(http, secureClient, serverUrl);
-  http.addHeader("Accept", "application/json");
-  http.addHeader("X-Device-Token", deviceToken);
-  http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
-  http.setTimeout(15000);
+  int res = -1;
+  String response = "";
+  for (int attempt = 0; attempt < 2; attempt++) {
+    WiFiClientSecure secureClient;
+    HTTPClient http;
+    beginHttpRequest(http, secureClient, serverUrl);
+    http.setReuse(false);
+    http.addHeader("Accept", "application/json");
+    http.addHeader("X-Device-Token", deviceToken);
+    http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
+    http.setTimeout(20000);
 
-  int res = http.POST(postBuf, totalLength);
+    res = http.POST(postBuf, totalLength);
+    if (res > 0) {
+      response = http.getString();
+      http.end();
+      break;
+    }
+    http.end();
+    delay(250);
+  }
   free(postBuf);
 
   if (res > 0) {
-    String response = http.getString();
+    heartbeatFailCount = 0;
+    serverOnline = true;
     handleAttendanceResponse(res, response);
   } else {
     serverOnline = false;
     LOG_PRINTF("[HTTP] Gagal kirim: %s (%d)\n",
                HTTPClient::errorToString(res).c_str(), res);
-    updateLcd("Net/Svr TdkCocok", extractHost(serverUrl));
+    updateLcd("Gagal Terhubung!", extractHost(serverUrl));
     flashLed(4, 150);
   }
-  http.end();
 }
 
 void sendAttendanceNoPhoto(String uid) {
-  WiFiClientSecure secureClient;
-  HTTPClient http;
-  beginHttpRequest(http, secureClient, serverUrl);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("X-Device-Token", deviceToken);
-  http.setTimeout(10000);
-
   String payload = "{\"rfid_uid\":\"" + uid + "\"}";
-  int res = http.POST(payload);
+  int res = -1;
+  String response = "";
+  for (int attempt = 0; attempt < 2; attempt++) {
+    WiFiClientSecure secureClient;
+    HTTPClient http;
+    beginHttpRequest(http, secureClient, serverUrl);
+    http.setReuse(false);
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("X-Device-Token", deviceToken);
+    http.setTimeout(12000);
+
+    res = http.POST(payload);
+    if (res > 0) {
+      response = http.getString();
+      http.end();
+      break;
+    }
+    http.end();
+    delay(250);
+  }
   if (res > 0) {
-    handleAttendanceResponse(res, http.getString());
+    heartbeatFailCount = 0;
+    serverOnline = true;
+    handleAttendanceResponse(res, response);
   } else {
     serverOnline = false;
     LOG_PRINTF("[HTTP] Gagal kirim no-photo: %s\n",
                HTTPClient::errorToString(res).c_str());
-    updateLcd("Net/Svr TdkCocok", extractHost(serverUrl));
+    updateLcd("Gagal Terhubung!", extractHost(serverUrl));
     flashLed(4, 150);
   }
-  http.end();
 }
 
 // ── Setup & Loop
@@ -792,6 +832,6 @@ void loop() {
   if (serverOnline) {
     updateLcd("Siap Scan Kartu", "Tempelkan RFID..");
   } else {
-    updateLcd("Net/Svr TdkCocok", extractHost(heartbeatUrl));
+    updateLcd("Server Offline", "Menghubungkan...");
   }
 }
