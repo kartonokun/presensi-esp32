@@ -85,6 +85,29 @@ export default function ManualAttendancePage() {
 
   // Popover in page header
   const [notifOpen, setNotifOpen] = useState(false);
+  const [lastSeenLogId, setLastSeenLogId] = useState(() => {
+    const saved = localStorage.getItem('manual_attendance_last_seen_log_id');
+    return saved ? Number(saved) || 0 : 0;
+  });
+
+  const unreadNotifCount = useMemo(
+    () => recentLogs.filter((l) => Number(l.id) > lastSeenLogId).length,
+    [recentLogs, lastSeenLogId]
+  );
+
+  const handleToggleNotif = () => {
+    setNotifOpen((prev) => {
+      const next = !prev;
+      if (next && recentLogs.length > 0) {
+        const maxId = Math.max(...recentLogs.map((l) => Number(l.id) || 0));
+        if (maxId > lastSeenLogId) {
+          setLastSeenLogId(maxId);
+          localStorage.setItem('manual_attendance_last_seen_log_id', String(maxId));
+        }
+      }
+      return next;
+    });
+  };
 
   const filteredClasses = useMemo(() => {
     if (selectedGrade === 'all') return classes;
@@ -330,14 +353,14 @@ export default function ManualAttendancePage() {
           <div className="relative">
             <button
               type="button"
-              onClick={() => setNotifOpen(v => !v)}
+              onClick={handleToggleNotif}
               className="relative w-10 h-10 bg-white border-[2.5px] border-black rounded-lg shadow-[3px_3px_0_#0d0d0d] flex items-center justify-center hover:bg-[#ffed4a] transition-colors cursor-pointer"
               aria-label="Riwayat Notifikasi Presensi Manual"
             >
               <Bell size={17} className="text-[#0d0d0d]" />
-              {recentLogs.length > 0 && (
+              {unreadNotifCount > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#6d28d9] border-2 border-black text-[10px] font-black text-white flex items-center justify-center">
-                  {recentLogs.length}
+                  {unreadNotifCount}
                 </span>
               )}
             </button>
