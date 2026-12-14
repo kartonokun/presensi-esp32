@@ -15,14 +15,12 @@ export default function UsersPage() {
 
   const ROLE_LABELS = {
     admin: 'Administrator',
-    kepala_sekolah: 'Kepala Sekolah',
     wali_kelas: 'Wali Kelas',
     guru_bk: 'Guru BK',
   };
 
   const ROLE_BADGE_CLASSES = {
     admin: 'bg-blue-100 border-blue-600 text-blue-800',
-    kepala_sekolah: 'bg-purple-100 border-purple-600 text-purple-800',
     wali_kelas: 'bg-amber-100 border-amber-600 text-amber-800',
     guru_bk: 'bg-emerald-100 border-emerald-600 text-emerald-800',
   };
@@ -272,17 +270,17 @@ export default function UsersPage() {
 
       {/* Form Modal */}
       {formModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="fixed inset-0" onClick={() => setFormModal(prev => ({ ...prev, isOpen: false }))} />
           
-          <div className="bg-[#f2ede4] w-full max-w-md border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white">
+          <div className="bg-[#f2ede4] w-full max-w-md max-h-[90vh] flex flex-col border-[4px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] overflow-hidden relative z-10 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-5 border-b-[3px] border-black bg-white flex-shrink-0">
               <h3 className="text-xl font-black text-[#0d0d0d]">
-                {formModal.mode === 'add' ? 'Tambah Admin Baru' : 'Edit Data Admin'}
+                {formModal.mode === 'add' ? 'Tambah Pengguna Baru' : 'Edit Data Pengguna'}
               </h3>
             </div>
             
-            <form onSubmit={handleFormSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleFormSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-gray-600">Nama Lengkap</label>
                 <input 
@@ -318,7 +316,6 @@ export default function UsersPage() {
                   className="nb-input"
                 >
                   <option value="admin">Administrator</option>
-                  <option value="kepala_sekolah">Kepala Sekolah</option>
                   <option value="wali_kelas">Wali Kelas</option>
                   <option value="guru_bk">Guru BK</option>
                 </select>

@@ -54,6 +54,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const location = useLocation();
   const isEvalRoute = location.pathname.startsWith('/evaluation');
   const [evalOpen, setEvalOpen] = useState(isEvalRoute);
+  const isAdmin = (user?.role || 'admin') === 'admin';
 
   useEffect(() => {
     if (isEvalRoute) setEvalOpen(true);
@@ -144,10 +145,14 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
 
           {navAfterEval.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
 
-          <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1 mt-6">
-            Sistem
-          </span>
-          {navBottom.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
+          {isAdmin && (
+            <>
+              <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1 mt-6">
+                Sistem
+              </span>
+              {navBottom.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
+            </>
+          )}
         </nav>
 
         {/* User info */}

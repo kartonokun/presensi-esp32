@@ -126,7 +126,7 @@ function Layout({ title, children }) {
     <div className="min-h-screen w-full bg-[#f2ede4] overflow-x-clip lg:pl-[272px]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="w-full min-w-0 flex flex-col min-h-screen">
-        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 bg-[#f2ede4]/95 backdrop-blur-xs sticky top-0 z-40">
+        <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 bg-[#f2ede4]/95 backdrop-blur-xs sticky top-0 z-30">
           <Topbar title={title} onOpenSidebar={() => setSidebarOpen(true)} />
         </div>
         <div className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1400px] w-full mx-auto min-w-0">
@@ -149,8 +149,8 @@ function PlaceholderPage({ title }) {
   );
 }
 
-function ProtectedRoute({ title, children }) {
-  const { isAuthenticated, loading } = useAuth();
+function ProtectedRoute({ title, adminOnly = false, children }) {
+  const { user, isAuthenticated, loading } = useAuth();
 
   if (loading) {
     return (
@@ -161,6 +161,7 @@ function ProtectedRoute({ title, children }) {
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (adminOnly && (user?.role || 'admin') !== 'admin') return <Navigate to="/" replace />;
 
   return <Layout title={title}>{children}</Layout>;
 }
@@ -191,10 +192,10 @@ function AppRoutes() {
       <Route path="/evaluation/semester" element={<ProtectedRoute title="Evaluasi Kehadiran Semester"><EvaluationPage periodType="semester" /></ProtectedRoute>} />
       <Route path="/evaluation/yearly" element={<ProtectedRoute title="Evaluasi Kehadiran Tahunan"><EvaluationPage periodType="yearly" /></ProtectedRoute>} />
       <Route path="/message-logs" element={<ProtectedRoute title="Log Pengiriman Pesan"><MessageLogsPage /></ProtectedRoute>} />
-      <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT"><DevicesPage /></ProtectedRoute>} />
-      <Route path="/storage" element={<ProtectedRoute title="Manajemen Storage"><StorageManagementPage /></ProtectedRoute>} />
-      <Route path="/users" element={<ProtectedRoute title="Manajemen Pengguna"><UsersPage /></ProtectedRoute>} />
-      <Route path="/settings" element={<ProtectedRoute title="Pengaturan"><SettingsPage /></ProtectedRoute>} />
+      <Route path="/devices" element={<ProtectedRoute title="Perangkat IoT" adminOnly><DevicesPage /></ProtectedRoute>} />
+      <Route path="/storage" element={<ProtectedRoute title="Manajemen Storage" adminOnly><StorageManagementPage /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute title="Manajemen Pengguna" adminOnly><UsersPage /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute title="Pengaturan" adminOnly><SettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -18,16 +18,11 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    public const ROLES = ['admin', 'kepala_sekolah', 'wali_kelas', 'guru_bk'];
+    public const ROLES = ['admin', 'wali_kelas', 'guru_bk'];
 
     public function isAdmin(): bool
     {
         return ($this->role ?? 'admin') === 'admin';
-    }
-
-    public function isKepalaSekolah(): bool
-    {
-        return $this->role === 'kepala_sekolah';
     }
 
     public function isWaliKelas(): bool

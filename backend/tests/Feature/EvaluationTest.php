@@ -74,14 +74,14 @@ class EvaluationTest extends TestCase
         Carbon::setTestNow();
     }
 
-    public function test_rbac_restricts_wali_kelas_kepala_sekolah_and_guru_bk(): void
+    public function test_rbac_restricts_wali_kelas_and_guru_bk_from_sistem_menus(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 12, 4, 10, 0, 0, 'Asia/Jakarta'));
         $s1 = Student::create(['name' => 'Siswa A', 'nisn' => '2001', 'class_name' => 'XI TKJ 1']);
         $s2 = Student::create(['name' => 'Siswa B', 'nisn' => '2002', 'class_name' => 'XII RPL 1']);
 
+        $admin = $this->makeAdmin();
         $wali = User::factory()->create(['role' => 'wali_kelas', 'assigned_class' => 'XI TKJ 1']);
-        $kepsek = User::factory()->create(['role' => 'kepala_sekolah']);
         $bk = User::factory()->create(['role' => 'guru_bk']);
 
         // Wali kelas only sees XI TKJ 1 and gets 403 on XII RPL 1
@@ -95,21 +95,24 @@ class EvaluationTest extends TestCase
         $this->actingAs($wali)->getJson("/api/evaluations/students/{$s2->id}")
             ->assertStatus(403);
 
-        // Kepala sekolah is read-only
-        $this->actingAs($kepsek)->getJson('/api/evaluations?period_type=yearly&academic_year=2026/2027')
-            ->assertOk();
+        // Wali Kelas & Guru BK cannot access Sistem menus (/api/users, /api/storage, /api/settings)
+        foreach ([$wali, $bk] as $nonAdmin) {
+            $this->actingAs($nonAdmin)->getJson('/api/users')->assertStatus(403);
+            $this->actingAs($nonAdmin)->getJson('/api/storage')->assertStatus(403);
+            $this->actingAs($nonAdmin)->getJson('/api/settings')->assertStatus(403);
+            $this->actingAs($nonAdmin)->postJson('/api/devices', [
+                'name' => 'Dev', 'type' => 'esp32', 'location' => 'Lab',
+            ])->assertStatus(403);
+        }
 
-        $this->actingAs($kepsek)->postJson('/api/evaluations/follow-ups', [
-            'student_id' => $s1->id, 'period_type' => 'monthly', 'period_label' => 'Desember 2026',
-            'academic_year' => '2026/2027', 'attendance_rate' => 70, 'category' => 'Kurang',
-            'action_type' => 'Monitoring Wali Kelas', 'officer_name' => 'Kepsek',
-            'notes' => 'Test', 'action_date' => '2026-12-04', 'status' => 'Belum Ditindaklanjuti',
-        ])->assertStatus(403);
+        // Administrator can access all Sistem endpoints
+        $this->actingAs($admin)->getJson('/api/users')->assertOk();
+        $this->actingAs($admin)->getJson('/api/settings')->assertOk();
 
         // Guru BK can create follow-ups, but cannot update SOP config
         $this->actingAs($bk)->postJson('/api/evaluations/follow-ups', [
             'student_id' => $s1->id, 'period_type' => 'monthly', 'period_label' => 'Desember 2026',
-            'academic_year' => '2026/2027', 'attendance_rate' => 70, 'category' => 'Kurang',
+            'academic_year' => '2026/2027', 'attendance_rate' => 70, 'category' => 'Perlu Pembinaan',
             'action_type' => 'Konseling Guru BK', 'officer_name' => 'Ibu BK',
             'notes' => 'Konseling awal', 'action_date' => '2026-12-04', 'status' => 'Sedang Diproses',
         ])->assertStatus(201);

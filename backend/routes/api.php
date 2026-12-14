@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\VerifyDeviceToken;
 
 use App\Http\Controllers\Api\AiController;
@@ -103,10 +104,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/calendar/academic-events/{event}', [SchoolCalendarController::class, 'destroyAcademicEvent']);
     Route::get('/calendar/audits', [SchoolCalendarController::class, 'audits']);
     Route::get('/message-logs', [MessageLogController::class, 'index']);
-    Route::get('/storage', [StorageController::class, 'index']);
-    Route::post('/storage/cleanup', [StorageController::class, 'cleanup']);
-    Route::post('/storage/settings', [StorageController::class, 'updateSettings']);
     Route::get('/dashboard/trend', [DashboardController::class, 'attendanceTrend']);
+
+    // Storage Management (Administrator only)
+    Route::middleware(EnsureAdminRole::class)->group(function () {
+        Route::get('/storage', [StorageController::class, 'index']);
+        Route::post('/storage/cleanup', [StorageController::class, 'cleanup']);
+        Route::post('/storage/settings', [StorageController::class, 'updateSettings']);
+    });
     
     Route::get('/students', [DashboardController::class, 'students']);
     Route::get('/students/export', [DashboardController::class, 'exportStudents']);
@@ -124,31 +129,35 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/students/enroll-cam-latest', [DashboardController::class, 'getLatestCamCapture']);
     Route::post('/students/register-card-request', [DashboardController::class, 'requestCardScan']);
     
-    // Users Management
-    Route::apiResource('users', \App\Http\Controllers\Api\UserController::class)->except(['show']);
+    // Users Management (Administrator only)
+    Route::middleware(EnsureAdminRole::class)->group(function () {
+        Route::apiResource('users', \App\Http\Controllers\Api\UserController::class)->except(['show']);
+    });
 });
 
 Route::get('/ai/recommendation', [AiController::class, 'getRecommendation']);
 
-// Devices CRUD (protected)
+// Devices CRUD (read for authenticated scan dropdown; write/manage Administrator only)
 use App\Http\Controllers\Api\DeviceController;
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/devices', [DeviceController::class, 'index']);
-    Route::post('/devices', [DeviceController::class, 'store']);
-    Route::put('/devices/{device}', [DeviceController::class, 'update']);
-    Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
-    Route::post('/devices/{device}/generate-token', [DeviceController::class, 'generateToken']);
-    Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
-    Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
     Route::get('/devices/{id}/status', [DeviceController::class, 'getStatus']);
+    Route::middleware(EnsureAdminRole::class)->group(function () {
+        Route::post('/devices', [DeviceController::class, 'store']);
+        Route::put('/devices/{device}', [DeviceController::class, 'update']);
+        Route::delete('/devices/{device}', [DeviceController::class, 'destroy']);
+        Route::post('/devices/{device}/generate-token', [DeviceController::class, 'generateToken']);
+        Route::post('/devices/{device}/online', [DeviceController::class, 'online']);
+        Route::post('/devices/{device}/offline', [DeviceController::class, 'offline']);
+    });
 });
 // Public device heartbeat endpoints (authenticated by X-Device-Token header)
 Route::post('/devices/online-by-token', [DeviceController::class, 'onlineByToken']);
 Route::post('/devices/offline-by-token', [DeviceController::class, 'offlineByToken']);
 
-// Settings
+// Settings (Administrator only)
 use App\Http\Controllers\Api\SettingController;
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', EnsureAdminRole::class])->group(function () {
     Route::get('/settings', [SettingController::class, 'index']);
     Route::post('/settings', [SettingController::class, 'update']);
     Route::get('/settings/api-keys', [SettingController::class, 'apiKeys']);

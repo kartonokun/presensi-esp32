@@ -247,9 +247,6 @@ class EvaluationController extends Controller
     public function storeFollowUp(Request $request)
     {
         $user = $request->user();
-        if ($user->isKepalaSekolah()) {
-            return response()->json(['message' => 'Kepala Sekolah hanya memiliki akses lihat (read-only).'], 403);
-        }
 
         $validated = $request->validate([
             'student_id'      => 'required|exists:students,id',
@@ -287,9 +284,6 @@ class EvaluationController extends Controller
     public function updateFollowUp(Request $request, AttendanceFollowUp $followUp)
     {
         $user = $request->user();
-        if ($user->isKepalaSekolah()) {
-            return response()->json(['message' => 'Kepala Sekolah hanya memiliki akses lihat (read-only).'], 403);
-        }
 
         $followUp->loadMissing('student');
         if ($user->isWaliKelas() && $user->assigned_class) {
