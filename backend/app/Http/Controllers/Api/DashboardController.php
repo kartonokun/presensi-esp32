@@ -251,7 +251,13 @@ class DashboardController extends Controller
                 'student_id'          => $g['student_id'],
                 'date'                => $g['date'],
                 'date_formatted'      => $g['date_formatted'],
-                'student'             => $g['student'],
+                'student'             => [
+                    'id'         => $g['student']->id,
+                    'name'       => $g['student']->name,
+                    'nisn'       => $g['student']->nisn,
+                    'class_name' => $g['student']->class_name,
+                    'rfid_uid'   => $g['student']->rfid_uid,
+                ],
                 'check_in_time'       => $in?->scanned_at ? Carbon::parse($in->scanned_at)->timezone($timezone)->format('H:i:s') : null,
                 'check_in_status'     => $in?->status,
                 'check_in_photo_url'  => $in?->photo_url,
@@ -270,10 +276,10 @@ class DashboardController extends Controller
         $sort = $request->input('sort', 'newest');
         usort($rows, function ($a, $b) use ($sort) {
             return match ($sort) {
-                'name_asc'    => strcmp((string) ($a['student']->name ?? ''), (string) ($b['student']->name ?? '')),
-                'name_desc'   => strcmp((string) ($b['student']->name ?? ''), (string) ($a['student']->name ?? '')),
-                'class_asc'   => strcmp((string) ($a['student']->class_name ?? ''), (string) ($b['student']->class_name ?? '')),
-                'class_desc'  => strcmp((string) ($b['student']->class_name ?? ''), (string) ($a['student']->class_name ?? '')),
+                'name_asc'    => strcmp((string) ($a['student']['name'] ?? ''), (string) ($b['student']['name'] ?? '')),
+                'name_desc'   => strcmp((string) ($b['student']['name'] ?? ''), (string) ($a['student']['name'] ?? '')),
+                'class_asc'   => strcmp((string) ($a['student']['class_name'] ?? ''), (string) ($b['student']['class_name'] ?? '')),
+                'class_desc'  => strcmp((string) ($b['student']['class_name'] ?? ''), (string) ($a['student']['class_name'] ?? '')),
                 'status_asc'  => strcmp((string) ($a['status'] ?? ''), (string) ($b['status'] ?? '')),
                 'status_desc' => strcmp((string) ($b['status'] ?? ''), (string) ($a['status'] ?? '')),
                 'device_asc'  => strcmp($a['device_label'], $b['device_label']),
@@ -290,28 +296,22 @@ class DashboardController extends Controller
     {
         app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
 
-        // Cache list results for 15 seconds (invalidated on manual updates via version)
-        $ver = cache()->get('attendance_cache_version', 1);
-        $cacheKey = 'attendance_list_' . $ver . '_' . md5($request->fullUrl());
+        $allRows = $this->buildConsolidatedAttendanceRows($request);
+        $perPage = 50;
+        $page = max(1, (int) $request->input('page', 1));
+        $total = count($allRows);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $paged = array_slice($allRows, ($page - 1) * $perPage, $perPage);
 
-        return response()->json(cache()->remember($cacheKey, 15, function () use ($request) {
-            $allRows = $this->buildConsolidatedAttendanceRows($request);
-            $perPage = 50;
-            $page = max(1, (int) $request->input('page', 1));
-            $total = count($allRows);
-            $lastPage = max(1, (int) ceil($total / $perPage));
-            $page = min($page, $lastPage);
-            $paged = array_slice($allRows, ($page - 1) * $perPage, $perPage);
-
-            return [
-                'data'         => $paged,
-                'current_page' => $page,
-                'last_page'    => $lastPage,
-                'per_page'     => $perPage,
-                'total'        => $total,
-                'classes'      => $this->getDistinctClasses(),
-            ];
-        }));
+        return response()->json([
+            'data'         => $paged,
+            'current_page' => $page,
+            'last_page'    => $lastPage,
+            'per_page'     => $perPage,
+            'total'        => $total,
+            'classes'      => $this->getDistinctClasses(),
+        ]);
     }
 
     public function exportAttendance(Request $request)
@@ -339,9 +339,9 @@ class DashboardController extends Controller
             $dataRows[] = [
                 $i + 1,
                 $r['date_formatted'],
-                $r['student']->name ?? '-',
-                $r['student']->nisn ?? '-',
-                $r['student']->class_name ?? '-',
+                $r['student']['name'] ?? '-',
+                $r['student']['nisn'] ?? '-',
+                $r['student']['class_name'] ?? '-',
                 $r['check_in_time'] ?? '-',
                 $inStatus,
                 $r['check_out_time'] ?? '-',
