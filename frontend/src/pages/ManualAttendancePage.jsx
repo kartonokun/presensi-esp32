@@ -37,6 +37,7 @@ const STATUS_BADGE_MAP = {
   school_duty:     { label: 'TUGAS SEKOLAH', cls: 'bg-blue-200 border-blue-800 text-blue-900' },
   remote_learning: { label: 'PJJ', cls: 'bg-indigo-200 border-indigo-800 text-indigo-900' },
   policy_exempt:   { label: 'KEBIJAKAN SEKOLAH', cls: 'bg-teal-200 border-teal-800 text-teal-900' },
+  absent:          { label: 'ALPA', cls: 'bg-rose-200 border-rose-800 text-rose-900' },
   unrecorded:      { label: 'BELUM ABSEN', cls: 'bg-rose-200 border-rose-800 text-rose-900' },
 };
 

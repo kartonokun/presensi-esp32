@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, ClipboardCheck, AlertTriangle, TrendingUp, RefreshCw } from 'lucide-react';
+import { Users, ClipboardCheck, AlertTriangle, UserX, FileText, TrendingUp, RefreshCw } from 'lucide-react';
 import AttendanceChart from '../components/AttendanceChart';
 import LiveFeed from '../components/LiveFeed';
 import AiRecommendationCard from '../components/AiRecommendationCard';
@@ -8,11 +8,11 @@ import api from '../lib/api';
 
 function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
   return (
-    <div className={`border-[2.5px] border-black rounded-lg shadow-[5px_5px_0_#0d0d0d] p-6 flex items-start justify-between gap-4 ${bgColor}`}>
+    <div className={`border-[2.5px] border-black rounded-lg shadow-[5px_5px_0_#0d0d0d] p-5 flex items-start justify-between gap-4 ${bgColor}`}>
       <div className="flex-1 min-w-0">
-        <div className="text-[11px] font-black uppercase tracking-wider opacity-80 leading-none">{label}</div>
+        <div className="text-[11px] font-black uppercase tracking-wider opacity-85 leading-none">{label}</div>
         <div className="text-4xl font-extrabold tracking-tighter mt-2 mb-1.5 leading-none">{value}</div>
-        <div className="text-xs font-bold opacity-70">{subtext}</div>
+        <div className="text-xs font-bold opacity-80">{subtext}</div>
       </div>
       <div className={`w-12 h-12 border-[2px] border-black shadow-[2px_2px_0_#0d0d0d] rounded-lg flex items-center justify-center flex-shrink-0 ${iconBg}`}>
         <Icon size={22} />
@@ -22,22 +22,27 @@ function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
 }
 
 export default function DashboardPage() {
-  const [stats, setStats] = useState({ total_students: 0, present_today: 0, late_today: 0, attendance_rate: 0 });
+  const [stats, setStats] = useState({
+    total_students: 0,
+    present_today: 0,
+    late_today: 0,
+    not_attended_today: 0,
+    excused_sick_today: 0,
+    attendance_rate: 0,
+    class_attendance: [],
+  });
   const [recentFeed, setRecentFeed] = useState([]);
-  const [chartData, setChartData] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
 
   const fetchDashboard = () => {
     setLoadingStats(true);
     Promise.all([
       api.get('/dashboard/stats').catch(() => ({ data: {} })),
-      api.get('/attendance/today').catch(() => ({ data: { data: [] } })),
-      api.get('/dashboard/trend').catch(() => ({ data: [] })),
-    ]).then(([statsRes, feedRes, trendRes]) => {
-      setStats(statsRes.data);
+      api.get('/attendance/today').catch(() => ({ data: [] })),
+    ]).then(([statsRes, feedRes]) => {
+      setStats(statsRes.data || {});
       const feedData = Array.isArray(feedRes.data) ? feedRes.data : (feedRes.data?.data ?? []);
       setRecentFeed(feedData);
-      setChartData(trendRes.data ?? []);
     }).finally(() => setLoadingStats(false));
   };
 
@@ -46,10 +51,12 @@ export default function DashboardPage() {
   }, []);
 
   const statCards = [
-    { label: 'Total Siswa', value: stats.total_students, subtext: 'Terdaftar aktif', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
-    { label: 'Hadir Hari Ini', value: stats.present_today, subtext: 'Dari total siswa', icon: ClipboardCheck, bgColor: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
-    { label: 'Terlambat', value: stats.late_today, subtext: 'Hari ini', icon: AlertTriangle, bgColor: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
-    { label: 'Kehadiran', value: `${stats.attendance_rate ?? 0}%`, subtext: 'Rata-rata 7 hari', icon: TrendingUp, bgColor: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white' },
+    { label: 'Total Siswa', value: stats.total_students ?? 0, subtext: 'Siswa aktif terdaftar', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
+    { label: 'Hadir Hari Ini', value: stats.present_today ?? 0, subtext: 'Sudah melakukan presensi', icon: ClipboardCheck, bgColor: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Terlambat', value: stats.late_today ?? 0, subtext: 'Kedisiplinan waktu hari ini', icon: AlertTriangle, bgColor: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Belum Presensi', value: stats.not_attended_today ?? 0, subtext: 'Perlu tindak lanjut piket', icon: UserX, bgColor: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white' },
+    { label: 'Izin / Sakit', value: stats.excused_sick_today ?? 0, subtext: 'Ketidakhadiran berizin', icon: FileText, bgColor: 'bg-[#22d3ee] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Persentase Hadir', value: `${stats.attendance_rate ?? 0}%`, subtext: 'Tingkat kehadiran hari ini', icon: TrendingUp, bgColor: 'bg-white text-[#0d0d0d]', iconBg: 'bg-[#facc15] text-[#0d0d0d]' },
   ];
 
   return (
@@ -69,10 +76,10 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+      {/* 6 Main Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {loadingStats
-          ? Array.from({ length: 4 }).map((_, i) => <Skeleton.StatCard key={i} />)
+          ? Array.from({ length: 6 }).map((_, i) => <Skeleton.StatCard key={i} />)
           : statCards.map(card => <StatCard key={card.label} {...card} />)
         }
       </div>
@@ -83,7 +90,7 @@ export default function DashboardPage() {
       {/* Chart + Feed Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         <div className="xl:col-span-3">
-          <AttendanceChart data={chartData} />
+          <AttendanceChart data={stats.class_attendance ?? []} />
         </div>
         <div className="xl:col-span-2">
           <LiveFeed initialFeed={recentFeed} />

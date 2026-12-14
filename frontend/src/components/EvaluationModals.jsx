@@ -5,10 +5,10 @@ import api from '../lib/api';
 import { exportStudentDetailPdf } from '../lib/evaluationExport';
 
 export const CATEGORY_BADGE = {
-  'Sangat Baik': 'bg-emerald-100 border-emerald-600 text-emerald-800',
-  'Baik':        'bg-blue-100 border-blue-600 text-blue-800',
-  'Cukup':       'bg-amber-100 border-amber-600 text-amber-800',
-  'Kurang':      'bg-rose-100 border-rose-600 text-rose-800',
+  'Sangat Baik':     'bg-emerald-100 border-emerald-600 text-emerald-800',
+  'Baik':            'bg-blue-100 border-blue-600 text-blue-800',
+  'Perlu Perhatian': 'bg-amber-100 border-amber-600 text-amber-800',
+  'Perlu Pembinaan': 'bg-rose-100 border-rose-600 text-rose-800',
 };
 
 export const ACTION_TYPES = [
@@ -444,7 +444,7 @@ export function EvaluationConfigModal({ isOpen, onClose, config, academicYear, o
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-gray-600 mb-1">Minimal Cukup (%)</label>
+                <label className="block text-[11px] font-bold text-gray-600 mb-1">Minimal Perlu Perhatian (%)</label>
                 <input
                   type="number" step="0.1"
                   value={form.thresholds.cukup}

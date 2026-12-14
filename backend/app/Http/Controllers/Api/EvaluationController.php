@@ -444,12 +444,12 @@ class EvaluationController extends Controller
         $usedAi = $aiText !== null;
 
         if (!$aiText) {
-            $belowStandard = $summary['cukup_count'] + $summary['kurang_count'];
+            $belowStandard = ($summary['perlu_perhatian_count'] ?? 0) + ($summary['perlu_pembinaan_count'] ?? 0);
             $aiText = "Berdasarkan hasil evaluasi periode {$period['label']} ({$period['effective_days']} hari belajar efektif), rata-rata kehadiran murid adalah {$summary['avg_rate']}% dari total {$summary['total_students']} murid. "
-                . "Tercatat {$summary['sangat_baik_count']} murid berpredikat Sangat Baik, {$summary['baik_count']} Baik, {$summary['cukup_count']} Cukup, dan {$summary['kurang_count']} Kurang. "
+                . "Tercatat {$summary['sangat_baik_count']} murid berpredikat Sangat Baik, {$summary['baik_count']} Baik, {$summary['perlu_perhatian_count']} Perlu Perhatian, dan {$summary['perlu_pembinaan_count']} Perlu Pembinaan. "
                 . ($belowStandard > 0
-                    ? "Terdapat {$belowStandard} murid dengan persentase kehadiran di bawah standar Baik yang memerlukan monitoring wali kelas dan koordinasi bersama guru BK untuk menentukan tindak lanjut pembinaan."
-                    : "Seluruh murid berada pada kategori Baik hingga Sangat Baik; pertahankan kedisiplinan dan berikan apresiasi kepada kelas dengan kehadiran tertinggi.");
+                    ? "Terdapat {$belowStandard} murid dengan persentase kehadiran di bawah 81% yang memerlukan pemantauan, komunikasi dengan orang tua, hingga pembinaan bersama guru BK."
+                    : "Seluruh murid berada pada kategori Baik hingga Sangat Baik; berikan apresiasi dan pertahankan kedisiplinan.");
         }
 
         return response()->json([

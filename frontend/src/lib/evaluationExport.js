@@ -52,14 +52,14 @@ export function exportEvaluationPdf({ evalData, scopeLabel = 'Seluruh Sekolah', 
   const s = evalData.summary || {};
   autoTable(doc, {
     startY,
-    head: [['Rata-rata Kehadiran', 'Total Murid', 'Sangat Baik', 'Baik', 'Cukup', 'Kurang']],
+    head: [['Rata-rata Kehadiran', 'Total Murid', 'Sangat Baik', 'Baik', 'Perlu Perhatian', 'Perlu Pembinaan']],
     body: [[
       `${s.avg_rate ?? 0}%`,
       s.total_students ?? 0,
       s.sangat_baik_count ?? 0,
       s.baik_count ?? 0,
-      s.cukup_count ?? 0,
-      s.kurang_count ?? 0,
+      s.perlu_perhatian_count ?? 0,
+      s.perlu_pembinaan_count ?? 0,
     ]],
     theme: 'grid',
     headStyles: { fillColor: [109, 40, 217], textColor: 255, fontSize: 8, halign: 'center' },

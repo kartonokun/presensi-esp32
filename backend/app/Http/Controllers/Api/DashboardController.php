@@ -14,27 +14,86 @@ class DashboardController extends Controller
 {
     public function stats()
     {
-        // Cache for 60 seconds
+        app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
+
         return response()->json(cache()->remember('dashboard_stats_overall', 60, function () {
-            $totalStudents = Student::count();
-            $today = Carbon::today();
-            
-            $presentToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'present')->count();
-            $lateToday = Attendance::whereDate('scanned_at', $today)->where('type', 'in')->where('status', 'late')->count();
-            
-            $attendanceRate = 100;
-            $totalScans = Attendance::where('type', 'in')->count();
-            $totalPresents = Attendance::where('type', 'in')->where('status', 'present')->count();
-            
-            if ($totalScans > 0) {
-                $attendanceRate = round(($totalPresents / $totalScans) * 100);
+            $timezone = Setting::get('timezone', 'Asia/Jakarta');
+            $dayStart = Carbon::today($timezone)->startOfDay();
+            $dayEnd   = Carbon::today($timezone)->endOfDay();
+
+            $students = Student::orderBy('class_name')->get(['id', 'class_name']);
+            $totalStudents = $students->count();
+
+            $todayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
+                ->whereIn('type', ['in', 'out'])
+                ->get(['student_id', 'type', 'status']);
+
+            $statusByStudent = [];
+            foreach ($todayAttendances as $att) {
+                if ($att->type === 'out' && in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
+                    $statusByStudent[$att->student_id] = $att->status;
+                } elseif ($att->type === 'in' || !isset($statusByStudent[$att->student_id])) {
+                    $statusByStudent[$att->student_id] = $att->status;
+                }
             }
 
+            $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+            $presentToday = 0;
+            $lateToday = 0;
+            $excusedSickToday = 0;
+            $notAttendedToday = 0;
+            $byClass = [];
+
+            foreach ($students as $student) {
+                $cls = trim((string) $student->class_name) ?: 'Tanpa Kelas';
+                if (!isset($byClass[$cls])) {
+                    $byClass[$cls] = ['class_name' => $cls, 'total_students' => 0, 'present_today' => 0];
+                }
+                $byClass[$cls]['total_students']++;
+
+                $st = $statusByStudent[$student->id] ?? null;
+                if ($st === null) {
+                    $notAttendedToday++;
+                } elseif (in_array($st, $presentStatuses, true)) {
+                    $presentToday++;
+                    $byClass[$cls]['present_today']++;
+                    if ($st === 'late') {
+                        $lateToday++;
+                    }
+                } elseif (in_array($st, ['sick', 'excused'], true)) {
+                    $excusedSickToday++;
+                } else {
+                    $notAttendedToday++;
+                }
+            }
+
+            $attendanceRate = $totalStudents > 0
+                ? round(($presentToday / $totalStudents) * 100, 1)
+                : 0;
+
+            $classAttendance = [];
+            foreach ($byClass as $row) {
+                $rate = $row['total_students'] > 0
+                    ? round(($row['present_today'] / $row['total_students']) * 100, 1)
+                    : 0;
+                $classAttendance[] = [
+                    'class_name'      => $row['class_name'],
+                    'total_students'  => $row['total_students'],
+                    'present_today'   => $row['present_today'],
+                    'attendance_rate' => $rate,
+                ];
+            }
+
+            usort($classAttendance, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate'] ?: strcmp($a['class_name'], $b['class_name']));
+
             return [
-                'total_students' => $totalStudents,
-                'present_today' => $presentToday,
-                'late_today' => $lateToday,
-                'attendance_rate' => $attendanceRate,
+                'total_students'     => $totalStudents,
+                'present_today'      => $presentToday,
+                'late_today'         => $lateToday,
+                'not_attended_today' => $notAttendedToday,
+                'excused_sick_today' => $excusedSickToday,
+                'attendance_rate'    => $attendanceRate,
+                'class_attendance'   => $classAttendance,
             ];
         }));
     }
@@ -120,6 +179,8 @@ class DashboardController extends Controller
 
     public function attendance(Request $request)
     {
+        app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
+
         // Cache list results for 15 seconds (invalidated on manual updates via version)
         $ver = cache()->get('attendance_cache_version', 1);
         $cacheKey = 'attendance_list_' . $ver . '_' . md5($request->fullUrl());
@@ -146,6 +207,7 @@ class DashboardController extends Controller
             'school_duty'     => 'TUGAS SEKOLAH',
             'remote_learning' => 'PJJ',
             'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
+            'absent'          => 'ALPA',
         ];
 
         $dataRows = [$headers];

@@ -378,12 +378,12 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
         <div className="nb-card p-5 bg-emerald-50">
           <div className="text-xs font-black uppercase text-emerald-700">Kategori Sangat Baik</div>
           <div className="text-3xl font-black text-emerald-700 mt-1">{summary.sangat_baik_count ?? 0}</div>
-          <div className="text-[11px] font-bold text-emerald-700/80 mt-1">Rekomendasi: Apresiasi</div>
+          <div className="text-[11px] font-bold text-emerald-700/80 mt-1">Apresiasi &amp; pertahankan kedisiplinan</div>
         </div>
         <div className="nb-card p-5 bg-rose-50">
-          <div className="text-xs font-black uppercase text-rose-700">Kategori Kurang</div>
-          <div className="text-3xl font-black text-rose-700 mt-1">{summary.kurang_count ?? 0}</div>
-          <div className="text-[11px] font-bold text-rose-700/80 mt-1">Perlu Evaluasi & Pembinaan BK</div>
+          <div className="text-xs font-black uppercase text-rose-700">Kategori Perlu Pembinaan</div>
+          <div className="text-3xl font-black text-rose-700 mt-1">{summary.perlu_pembinaan_count ?? 0}</div>
+          <div className="text-[11px] font-bold text-rose-700/80 mt-1">Pemanggilan Orang Tua &amp; Pembinaan BK</div>
         </div>
       </div>
 
@@ -584,10 +584,10 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                 className="nb-input !w-auto !h-9 !text-xs font-bold"
               >
                 <option value="all">Semua Kategori</option>
-                <option value="Sangat Baik">Sangat Baik</option>
-                <option value="Baik">Baik</option>
-                <option value="Cukup">Cukup</option>
-                <option value="Kurang">Kurang</option>
+                <option value="Sangat Baik">Sangat Baik (90–100%)</option>
+                <option value="Baik">Baik (81–89%)</option>
+                <option value="Perlu Perhatian">Perlu Perhatian (75–80%)</option>
+                <option value="Perlu Pembinaan">Perlu Pembinaan (&lt; 75%)</option>
               </select>
 
               <select

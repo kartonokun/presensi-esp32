@@ -19,6 +19,8 @@ const STATUS_LABELS = {
   early_leave: 'PULANG CEPAT',
   school_duty: 'TUGAS SEKOLAH',
   remote_learning: 'PJJ',
+  policy_exempt: 'KEBIJAKAN SEKOLAH',
+  absent: 'ALPA',
 };
 const STATUS_BADGES = {
   present: 'nb-badge-green',
@@ -28,6 +30,8 @@ const STATUS_BADGES = {
   early_leave: 'nb-badge-violet',
   school_duty: 'nb-badge-blue',
   remote_learning: 'nb-badge-violet',
+  policy_exempt: 'nb-badge-cyan',
+  absent: 'nb-badge-rose',
 };
 
 const RECAP_BADGE_MAP = {

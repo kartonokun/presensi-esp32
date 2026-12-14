@@ -38,7 +38,7 @@ class AttendanceEvaluationService
             'thresholds' => [
                 'sangat_baik' => (float) Setting::get('eval_threshold_sangat_baik', '90'),
                 'baik'        => (float) Setting::get('eval_threshold_baik', '81'),
-                'cukup'       => (float) Setting::get('eval_threshold_cukup', '76'),
+                'cukup'       => (float) Setting::get('eval_threshold_cukup', '75'),
             ],
             'formula' => [
                 'sick_rule'        => Setting::get('eval_sick_rule', 'absent_in_denominator'),
@@ -148,28 +148,28 @@ class AttendanceEvaluationService
         if ($rate >= $tSangatBaik) {
             return [
                 'category'       => 'Sangat Baik',
-                'recommendation' => 'Apresiasi',
+                'recommendation' => 'Apresiasi dan mempertahankan kedisiplinan',
                 'color'          => 'emerald',
             ];
         }
         if ($rate >= $tBaik) {
             return [
                 'category'       => 'Baik',
-                'recommendation' => 'Pertahankan Kedisiplinan',
+                'recommendation' => 'Monitoring wali kelas',
                 'color'          => 'blue',
             ];
         }
         if ($rate >= $tCukup) {
             return [
-                'category'       => 'Cukup',
-                'recommendation' => 'Monitoring Wali Kelas',
+                'category'       => 'Perlu Perhatian',
+                'recommendation' => 'Pemantauan dan komunikasi dengan orang tua',
                 'color'          => 'amber',
             ];
         }
 
         return [
-            'category'       => 'Kurang',
-            'recommendation' => 'Evaluasi dan Pembinaan Bersama BK',
+            'category'       => 'Perlu Pembinaan',
+            'recommendation' => 'Pemanggilan Orang Tua dan Pembinaan BK',
             'color'          => 'rose',
         ];
     }
@@ -311,10 +311,10 @@ class AttendanceEvaluationService
             : 0.0;
 
         $categoryCounts = [
-            'Sangat Baik' => 0,
-            'Baik'        => 0,
-            'Cukup'       => 0,
-            'Kurang'      => 0,
+            'Sangat Baik'     => 0,
+            'Baik'            => 0,
+            'Perlu Perhatian' => 0,
+            'Perlu Pembinaan' => 0,
         ];
         foreach ($records as $r) {
             if (isset($categoryCounts[$r['category']])) {
@@ -369,10 +369,10 @@ class AttendanceEvaluationService
         usort($classComparison, fn ($a, $b) => strcmp($a['class_name'], $b['class_name']));
 
         $categoryDistribution = [
-            ['name' => 'Sangat Baik', 'value' => $categoryCounts['Sangat Baik'], 'color' => '#10b981'],
-            ['name' => 'Baik',        'value' => $categoryCounts['Baik'],        'color' => '#3b82f6'],
-            ['name' => 'Cukup',       'value' => $categoryCounts['Cukup'],       'color' => '#f59e0b'],
-            ['name' => 'Kurang',      'value' => $categoryCounts['Kurang'],      'color' => '#f43f5e'],
+            ['name' => 'Sangat Baik',     'value' => $categoryCounts['Sangat Baik'],     'color' => '#10b981'],
+            ['name' => 'Baik',            'value' => $categoryCounts['Baik'],            'color' => '#3b82f6'],
+            ['name' => 'Perlu Perhatian', 'value' => $categoryCounts['Perlu Perhatian'], 'color' => '#f59e0b'],
+            ['name' => 'Perlu Pembinaan', 'value' => $categoryCounts['Perlu Pembinaan'], 'color' => '#f43f5e'],
         ];
 
         // Quarterly declining students check
@@ -391,7 +391,7 @@ class AttendanceEvaluationService
         $sortedDesc = $records;
         usort($sortedDesc, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate']);
         $topStudents = array_slice($sortedDesc, 0, 5);
-        $needsGuidance = array_values(array_filter($sortedDesc, fn ($r) => in_array($r['category'], ['Kurang', 'Cukup'], true)));
+        $needsGuidance = array_values(array_filter($sortedDesc, fn ($r) => in_array($r['category'], ['Perlu Pembinaan', 'Perlu Perhatian'], true)));
         usort($needsGuidance, fn ($a, $b) => $a['attendance_rate'] <=> $b['attendance_rate']);
         $needsGuidance = array_slice($needsGuidance, 0, 10);
 
@@ -406,12 +406,12 @@ class AttendanceEvaluationService
                 'holidays_count' => count($holidayDates),
             ],
             'summary' => [
-                'avg_rate'          => $avgRate,
-                'total_students'    => $totalStudents,
-                'sangat_baik_count' => $categoryCounts['Sangat Baik'],
-                'baik_count'        => $categoryCounts['Baik'],
-                'cukup_count'       => $categoryCounts['Cukup'],
-                'kurang_count'      => $categoryCounts['Kurang'],
+                'avg_rate'              => $avgRate,
+                'total_students'        => $totalStudents,
+                'sangat_baik_count'     => $categoryCounts['Sangat Baik'],
+                'baik_count'            => $categoryCounts['Baik'],
+                'perlu_perhatian_count' => $categoryCounts['Perlu Perhatian'],
+                'perlu_pembinaan_count' => $categoryCounts['Perlu Pembinaan'],
             ],
             'charts' => [
                 'trend'                 => $trendSeries,

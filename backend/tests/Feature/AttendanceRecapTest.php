@@ -52,8 +52,8 @@ class AttendanceRecapTest extends TestCase
             ->assertJsonCount(1, 'records')
             ->assertJsonPath('records.0.name', 'Budi');
 
-        // Daily log filtered by class_name
-        $daily = $this->getJson('/api/attendance?class_name=XI+TKJ+2');
+        // Daily log filtered by class_name & date
+        $daily = $this->getJson('/api/attendance?date=2026-12-08&class_name=XI+TKJ+2');
         $daily->assertStatus(200)
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.student.name', 'Budi');

@@ -22,6 +22,8 @@ const ATT_STATUS_LABEL = {
   early_leave:     'PULANG CEPAT',
   school_duty:     'TUGAS SEKOLAH',
   remote_learning: 'PJJ',
+  policy_exempt:   'KEBIJAKAN SEKOLAH',
+  absent:          'ALPA',
 };
 
 export default function MessageLogsPage() {

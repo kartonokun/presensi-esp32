@@ -24,6 +24,9 @@ class ManualAttendanceController extends Controller
     {
         $timezone = Setting::get('timezone', 'Asia/Jakarta');
         $date = $request->input('date', Carbon::today($timezone)->format('Y-m-d'));
+        if ($date === Carbon::today($timezone)->format('Y-m-d')) {
+            app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
+        }
         $dayStart = Carbon::parse($date, $timezone)->startOfDay();
         $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
 
@@ -148,6 +151,7 @@ class ManualAttendanceController extends Controller
             'school_duty'     => 'TUGAS SEKOLAH',
             'remote_learning' => 'PJJ',
             'policy_exempt'   => 'KEBIJAKAN SEKOLAH',
+            'absent'          => 'ALPA',
             'unrecorded'      => 'BELUM ABSEN',
         ];
 

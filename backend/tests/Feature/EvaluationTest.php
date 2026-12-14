@@ -68,7 +68,8 @@ class EvaluationTest extends TestCase
         $this->assertEquals(1, $row['pulang_cepat']);
         $this->assertEquals(0, $row['alpa']);
         $this->assertEquals(66.7, $row['attendance_rate']);
-        $this->assertEquals('Kurang', $row['category']);
+        $this->assertEquals('Perlu Pembinaan', $row['category']);
+        $this->assertEquals('Pemanggilan Orang Tua dan Pembinaan BK', $row['recommendation']);
 
         Carbon::setTestNow();
     }

@@ -110,10 +110,12 @@ class AttendanceController extends Controller
         // Ambil absensi hari ini untuk siswa ini (maks 2 baris: in + out)
         $todayAttendances = Attendance::where('student_id', $student->id)
             ->whereDate('scanned_at', $today)
-            ->get(['id', 'type']);
+            ->get(['id', 'type', 'status', 'source']);
 
-        $alreadySameType = $todayAttendances->where('type', $type)->isNotEmpty();
-        if ($alreadySameType) {
+        $existingSameType = $todayAttendances->where('type', $type)->first();
+        $upgradingAutoAbsent = ($type === 'in' && $existingSameType && $existingSameType->status === 'absent');
+
+        if ($existingSameType && !$upgradingAutoAbsent) {
             return response()->json([
                 'status'     => 'duplicate',
                 'message'    => $type === 'in' ? 'Sudah absen pagi' : 'Sudah absen sore',
@@ -123,7 +125,8 @@ class AttendanceController extends Controller
             ]);
         }
 
-        if ($type === 'out' && $todayAttendances->where('type', 'in')->isEmpty()) {
+        $hasValidCheckIn = $todayAttendances->where('type', 'in')->where('status', '!=', 'absent')->isNotEmpty();
+        if ($type === 'out' && !$hasValidCheckIn) {
             return response()->json([
                 'status'     => 'warning',
                 'message'    => 'Belum masuk hari ini',
@@ -171,14 +174,28 @@ class AttendanceController extends Controller
         }
 
         // ── Catat absensi ─────────────────────────────────────────────────────
-        $attendance = Attendance::create([
-            'student_id' => $student->id,
-            'device_id'  => $device->id,
-            'type'       => $type,
-            'status'     => $status,
-            'scanned_at' => $now,
-            'photo_path' => $photoPath,
-        ]);
+        if ($upgradingAutoAbsent) {
+            $existingSameType->update([
+                'device_id'    => $device->id,
+                'status'       => $status,
+                'source'       => 'iot',
+                'officer_name' => null,
+                'notes'        => null,
+                'scanned_at'   => $now,
+                'photo_path'   => $photoPath,
+            ]);
+            $attendance = $existingSameType->fresh();
+        } else {
+            $attendance = Attendance::create([
+                'student_id' => $student->id,
+                'device_id'  => $device->id,
+                'type'       => $type,
+                'status'     => $status,
+                'source'     => 'iot',
+                'scanned_at' => $now,
+                'photo_path' => $photoPath,
+            ]);
+        }
 
         // Sudah punya $student & $device di memori — set relasi manual agar tidak query ulang
         $attendance->setRelation('student', $student);
