@@ -12,6 +12,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import Skeleton from '../components/Skeleton';
 
 const MANUAL_STATUS_OPTIONS = [
+  { value: 'present', label: 'Hadir' },
   { value: 'sick', label: 'Sakit' },
   { value: 'excused', label: 'Izin' },
   { value: 'early_leave', label: 'Pulang Cepat' },
@@ -100,10 +101,11 @@ export default function ManualAttendancePage() {
     isOpen: false,
     submitting: false,
     student: null,
+    attendance_type: 'in',
     status: 'sick',
     officer_name: '',
     notes: '',
-    actual_checkout_time: currentHM(),
+    actual_time: currentHM(),
   });
 
   // Mass attendance modal
@@ -219,10 +221,11 @@ export default function ManualAttendancePage() {
       isOpen: true,
       submitting: false,
       student: row,
+      attendance_type: defaultStatus === 'early_leave' ? 'out' : 'in',
       status: defaultStatus,
       officer_name: row.officer_name || user?.name || '',
       notes: row.notes || '',
-      actual_checkout_time: currentHM(),
+      actual_time: currentHM(),
     });
   };
 
@@ -247,10 +250,11 @@ export default function ManualAttendancePage() {
       const payload = {
         student_id: editModal.student.student_id,
         date: selectedDate,
+        attendance_type: editModal.attendance_type,
         status: editModal.status,
         officer_name: editModal.officer_name,
         notes: editModal.notes,
-        actual_checkout_time: editModal.status === 'early_leave' ? editModal.actual_checkout_time : null,
+        actual_time: editModal.actual_time,
       };
       const res = await api.post('/manual-attendance/correct', payload);
       addToast({ type: 'success', title: 'Koreksi Tersimpan', message: res.data.message });
@@ -624,12 +628,49 @@ export default function ManualAttendancePage() {
 
               <div>
                 <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Jenis Presensi
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditModal(prev => ({ ...prev, attendance_type: 'in' }))}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      editModal.attendance_type === 'in'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditModal(prev => ({ ...prev, attendance_type: 'out' }))}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      editModal.attendance_type === 'out'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Pulang
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
                   Status Kehadiran
                 </label>
                 <select
                   className="nb-input w-full h-11 cursor-pointer"
                   value={editModal.status}
-                  onChange={(e) => setEditModal(prev => ({ ...prev, status: e.target.value }))}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value;
+                    setEditModal(prev => ({
+                      ...prev,
+                      status: nextStatus,
+                      attendance_type: nextStatus === 'early_leave' ? 'out' : prev.attendance_type,
+                    }));
+                  }}
                   required
                 >
                   {MANUAL_STATUS_OPTIONS.map(opt => (
@@ -638,26 +679,30 @@ export default function ManualAttendancePage() {
                 </select>
               </div>
 
-              {editModal.status === 'early_leave' && (
-                <div className="p-3.5 rounded-xl bg-purple-50 border-2 border-purple-800 space-y-1.5">
-                  <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block">
-                    Waktu Pulang Cepat Sebenarnya (WIB)
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <Clock size={16} className="text-[#6d28d9]" />
-                    <input
-                      type="time"
-                      className="nb-input h-10 w-44 bg-white"
-                      value={editModal.actual_checkout_time}
-                      onChange={(e) => setEditModal(prev => ({ ...prev, actual_checkout_time: e.target.value }))}
-                      required
-                    />
-                  </div>
-                  <p className="text-[11px] font-semibold text-purple-900">
-                    Jam presensi masuk yang sudah tercatat tetap dipertahankan dan status rekap otomatis menjadi Pulang Cepat.
-                  </p>
+              <div className="p-3.5 rounded-xl bg-purple-50 border-2 border-purple-800 space-y-1.5">
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block">
+                  {editModal.attendance_type === 'in'
+                    ? 'Waktu Masuk Sebenarnya (WIB)'
+                    : editModal.status === 'early_leave'
+                      ? 'Waktu Pulang Cepat Sebenarnya (WIB)'
+                      : 'Waktu Pulang Sebenarnya (WIB)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Clock size={16} className="text-[#6d28d9]" />
+                  <input
+                    type="time"
+                    className="nb-input h-10 w-44 bg-white"
+                    value={editModal.actual_time}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, actual_time: e.target.value }))}
+                    required
+                  />
                 </div>
-              )}
+                <p className="text-[11px] font-semibold text-purple-900">
+                  {editModal.attendance_type === 'in'
+                    ? 'Presensi masuk akan diperbarui dan notifikasi langsung dikirim ke WhatsApp orang tua.'
+                    : 'Jam presensi masuk tetap dipertahankan, presensi pulang diperbarui, dan notifikasi langsung dikirim ke WhatsApp orang tua.'}
+                </p>
+              </div>
 
               <div>
                 <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">

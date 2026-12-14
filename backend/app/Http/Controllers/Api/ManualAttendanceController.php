@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 
 class ManualAttendanceController extends Controller
 {
-    public const MANUAL_STATUSES = ['sick', 'excused', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+    public const MANUAL_STATUSES = ['present', 'sick', 'excused', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
     public const MASS_STATUSES = ['early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
     public const PRESENT_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
 
@@ -248,31 +248,36 @@ class ManualAttendanceController extends Controller
         $validated = $request->validate([
             'student_id'           => 'required|exists:students,id',
             'date'                 => 'required|date',
+            'attendance_type'      => 'nullable|in:in,out',
             'status'               => 'required|in:' . implode(',', self::MANUAL_STATUSES),
             'officer_name'         => 'required|string|max:120',
             'notes'                => 'nullable|string|max:1000',
+            'actual_time'          => 'nullable|date_format:H:i',
             'actual_checkout_time' => 'nullable|date_format:H:i',
         ]);
 
         $student = Student::findOrFail($validated['student_id']);
         $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $attendanceType = $validated['attendance_type'] ?? ($validated['status'] === 'early_leave' ? 'out' : 'in');
+        $actualTime = $validated['actual_time'] ?? $validated['actual_checkout_time'] ?? null;
 
-        $auditLog = DB::transaction(function () use ($student, $validated, $request, $timezone) {
+        $auditLog = DB::transaction(function () use ($student, $validated, $request, $timezone, $attendanceType, $actualTime) {
             return $this->applyManualStatusForStudent(
                 $student,
                 $validated['date'],
                 $validated['status'],
                 $validated['officer_name'],
                 $validated['notes'] ?? null,
-                $validated['actual_checkout_time'] ?? null,
+                $actualTime,
                 'single_correction',
                 $request->user()?->id,
                 $timezone,
-                'single_' . Str::uuid()
+                'single_' . Str::uuid(),
+                $attendanceType
             );
         });
 
-        SendManualAttendanceNotification::dispatch($auditLog->id);
+        SendManualAttendanceNotification::dispatchSync($auditLog->id);
         $this->clearDashboardCaches($validated['date']);
 
         return response()->json([
