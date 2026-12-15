@@ -36,6 +36,14 @@ function getDefaultAcademicYear() {
   return `${start}/${start + 1}`;
 }
 
+function getDefaultQuarter() {
+  const m = new Date().getMonth() + 1;
+  if (m >= 7 && m <= 9) return 1;
+  if (m >= 10 && m <= 12) return 2;
+  if (m >= 1 && m <= 3) return 3;
+  return 4;
+}
+
 export default function EvaluationPage({ periodType = 'monthly' }) {
   const { user } = useAuth();
   const { addToast } = useToast();
@@ -47,7 +55,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
   const [filters, setFilters] = useState({
     academic_year: defaultAy,
     month: new Date().getMonth() + 1,
-    quarter: 1,
+    quarter: getDefaultQuarter(),
     semester: new Date().getMonth() + 1 >= 7 ? 'ganjil' : 'genap',
     grade: 'all',
     class_name: 'all',

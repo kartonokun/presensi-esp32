@@ -85,7 +85,9 @@ class AttendanceEvaluationService
             $label = (self::MONTH_NAMES[$month] ?? $month) . " {$year}";
             $months = [['year' => $year, 'month' => $month, 'label' => self::MONTH_NAMES[$month]]];
         } elseif ($periodType === 'quarterly') {
-            $quarter = (int) ($params['quarter'] ?? 1);
+            $curMonth = Carbon::now($tz)->month;
+            $defaultQuarter = $curMonth >= 7 && $curMonth <= 9 ? 1 : ($curMonth >= 10 ? 2 : ($curMonth <= 3 ? 3 : 4));
+            $quarter = (int) ($params['quarter'] ?? $defaultQuarter);
             $quarter = max(1, min(4, $quarter));
             $qCfg = $config['quarters'][$quarter] ?? self::DEFAULT_QUARTERS[$quarter];
             $qMonths = array_values(array_map('intval', $qCfg['months'] ?? [7, 8, 9]));
