@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Bell, Calendar, ClipboardCheck, Edit3, Users, UserCheck, UserX,
   Search, X, Send, CheckCircle2, Clock, Layers, Download, FileText, FileSpreadsheet,
-  ArrowUpDown, ArrowUp, ArrowDown
+  ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, Stethoscope, TrendingUp
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -79,7 +79,17 @@ export default function ManualAttendancePage() {
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState({ hadir: 0, tidak_hadir: 0, total_students: 0 });
+  const [summary, setSummary] = useState({
+    hadir: 0,
+    terlambat: 0,
+    belum_presensi: 0,
+    sakit: 0,
+    izin: 0,
+    alpa: 0,
+    tidak_hadir: 0,
+    total_students: 0,
+    attendance_rate: 0,
+  });
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
   const [recentLogs, setRecentLogs] = useState([]);
@@ -430,12 +440,23 @@ export default function ManualAttendancePage() {
         </div>
       </div>
 
-      {/* 3 Ringkasan Presensi Harian */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 8 Ringkasan Presensi Harian (4x2 Simetris, sinkron dengan Dashboard) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Total Murid</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.total_students ?? 0}</div>
+            <div className="text-[11px] font-bold text-[#6d28d9] mt-1">Murid aktif terdaftar</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#6d28d9] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <Users size={22} className="text-white" />
+          </div>
+        </div>
+
         <div className="nb-card p-5 flex items-center justify-between bg-white">
           <div>
             <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Hadir</div>
-            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.hadir}</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.hadir ?? 0}</div>
             <div className="text-[11px] font-bold text-green-700 mt-1">Tanggal {formatDMY(selectedDate)}</div>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#84cc16] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
@@ -445,23 +466,67 @@ export default function ManualAttendancePage() {
 
         <div className="nb-card p-5 flex items-center justify-between bg-white">
           <div>
-            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Tidak Hadir</div>
-            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.tidak_hadir}</div>
-            <div className="text-[11px] font-bold text-rose-700 mt-1">Sakit / Izin / Belum Hadir</div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Terlambat</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.terlambat ?? 0}</div>
+            <div className="text-[11px] font-bold text-amber-700 mt-1">Kedisiplinan waktu</div>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-rose-300 border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
-            <UserX size={22} className="text-black" />
+          <div className="w-12 h-12 rounded-xl bg-[#facc15] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <AlertTriangle size={22} className="text-black" />
           </div>
         </div>
 
         <div className="nb-card p-5 flex items-center justify-between bg-white">
           <div>
-            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Total Murid</div>
-            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.total_students}</div>
-            <div className="text-[11px] font-bold text-[#6d28d9] mt-1">Terdaftar di SMKN 3 Pandeglang</div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Belum Presensi</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.belum_presensi ?? 0}</div>
+            <div className="text-[11px] font-bold text-orange-700 mt-1">Perlu tindak lanjut piket</div>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-[#facc15] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
-            <Users size={22} className="text-black" />
+          <div className="w-12 h-12 rounded-xl bg-[#fb923c] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <Clock size={22} className="text-black" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Sakit</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.sakit ?? 0}</div>
+            <div className="text-[11px] font-bold text-sky-700 mt-1">Ketidakhadiran sakit</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#38bdf8] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <Stethoscope size={22} className="text-black" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Izin</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.izin ?? 0}</div>
+            <div className="text-[11px] font-bold text-cyan-700 mt-1">Ketidakhadiran izin</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#22d3ee] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <FileText size={22} className="text-black" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Alpa</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.alpa ?? 0}</div>
+            <div className="text-[11px] font-bold text-rose-700 mt-1">Tanpa keterangan</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#f43f5e] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <UserX size={22} className="text-white" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Persentase Hadir</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.attendance_rate ?? 0}%</div>
+            <div className="text-[11px] font-bold text-gray-600 mt-1">Tingkat kehadiran</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#ffed4a] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <TrendingUp size={22} className="text-black" />
           </div>
         </div>
       </div>

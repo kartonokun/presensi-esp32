@@ -240,7 +240,8 @@ void initCamera() {
     config.frame_size =
         FRAMESIZE_CIF; // 352x288 – seimbang untuk stream & absen
     config.jpeg_quality = 12;
-    config.fb_count = 1; // 1 buffer agar tidak pernah menyimpan foto orang sebelumnya
+    config.fb_count =
+        1; // 1 buffer agar tidak pernah menyimpan foto orang sebelumnya
     config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
   } else {
     config.frame_size = FRAMESIZE_QVGA;
@@ -269,8 +270,10 @@ void initCamera() {
     s->set_aec2(s, 1);          // AEC DSP ON
     s->set_ae_level(s, 1);      // Sedikit lebih terang (+1) untuk wajah indoor
     s->set_gain_ctrl(s, 1);     // Auto gain ON
-    s->set_vflip(s, 1);         // Rotasi 180 derajat (flip vertikal karena kamera terpasang terbalik)
-    s->set_hmirror(s, 1);       // Rotasi 180 derajat (mirror horizontal agar teks/seragam tidak terbalik)
+    s->set_vflip(s, 1);   // Rotasi 180 derajat (flip vertikal karena kamera
+                          // terpasang terbalik)
+    s->set_hmirror(s, 1); // Rotasi 180 derajat (mirror horizontal agar
+                          // teks/seragam tidak terbalik)
   }
 }
 

@@ -45,19 +45,42 @@ class ManualAttendanceController extends Controller
             }
         }
 
-        $hadirCount = 0;
-        foreach (Student::pluck('id') as $sid) {
-            $in = $inByStudent[$sid] ?? null;
-            $out = $outByStudent[$sid] ?? null;
-            $effectiveStatus = ($out && $out->status === 'early_leave')
-                ? 'early_leave'
-                : ($in->status ?? null);
-
-            if ($effectiveStatus && in_array($effectiveStatus, self::PRESENT_STATUSES, true)) {
-                $hadirCount++;
+        $statusByStudent = [];
+        foreach ($dayAttendances as $att) {
+            if ($att->type === 'out' && in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
+                $statusByStudent[$att->student_id] = $att->status;
+            } elseif ($att->type === 'in' || !isset($statusByStudent[$att->student_id])) {
+                $statusByStudent[$att->student_id] = $att->status;
             }
         }
-        $tidakHadirCount = max(0, $totalStudents - $hadirCount);
+
+        $hadirCount = 0;
+        $terlambatCount = 0;
+        $belumPresensiCount = 0;
+        $sakitCount = 0;
+        $izinCount = 0;
+        $alpaCount = 0;
+        foreach (Student::pluck('id') as $sid) {
+            $st = $statusByStudent[$sid] ?? null;
+            if ($st === null) {
+                $belumPresensiCount++;
+            } elseif (in_array($st, self::PRESENT_STATUSES, true)) {
+                $hadirCount++;
+                if ($st === 'late') {
+                    $terlambatCount++;
+                }
+            } elseif ($st === 'sick') {
+                $sakitCount++;
+            } elseif ($st === 'excused') {
+                $izinCount++;
+            } elseif ($st === 'absent') {
+                $alpaCount++;
+            } else {
+                $belumPresensiCount++;
+            }
+        }
+        $tidakHadirCount = $sakitCount + $izinCount + $alpaCount + $belumPresensiCount;
+        $attendanceRate = $totalStudents > 0 ? round(($hadirCount / $totalStudents) * 100, 1) : 0;
 
         // Filtered & sorted student list (across all pages)
         $query = $this->buildStudentQuery($request);
@@ -131,9 +154,15 @@ class ManualAttendanceController extends Controller
         return response()->json([
             'date'         => $date,
             'summary'      => [
-                'hadir'          => $hadirCount,
-                'tidak_hadir'    => $tidakHadirCount,
-                'total_students' => $totalStudents,
+                'hadir'           => $hadirCount,
+                'terlambat'       => $terlambatCount,
+                'belum_presensi'  => $belumPresensiCount,
+                'sakit'           => $sakitCount,
+                'izin'            => $izinCount,
+                'alpa'            => $alpaCount,
+                'tidak_hadir'     => $tidakHadirCount,
+                'total_students'  => $totalStudents,
+                'attendance_rate' => $attendanceRate,
             ],
             'classes'      => $classes,
             'recent_logs'  => $recentLogs,
@@ -303,7 +332,22 @@ class ManualAttendanceController extends Controller
             );
         });
 
-        SendManualAttendanceNotification::dispatchSync($auditLog->id);
+        $shouldSkipOutNotif = false;
+        if ($attendanceType === 'out') {
+            $dayStart = Carbon::parse($validated['date'], $timezone)->startOfDay();
+            $dayEnd = Carbon::parse($validated['date'], $timezone)->endOfDay();
+            $morningStatus = Attendance::where('student_id', $student->id)
+                ->whereBetween('scanned_at', [$dayStart, $dayEnd])
+                ->where('type', 'in')
+                ->value('status');
+            $shouldSkipOutNotif = in_array($morningStatus, ['sick', 'excused', 'absent'], true);
+        }
+
+        if ($shouldSkipOutNotif) {
+            $auditLog->update(['wa_status' => 'skipped']);
+        } else {
+            SendManualAttendanceNotification::dispatchSync($auditLog->id);
+        }
         $this->clearDashboardCaches($validated['date']);
 
         return response()->json([
@@ -331,9 +375,24 @@ class ManualAttendanceController extends Controller
         $attendanceType = $validated['attendance_type'] ?? ($validated['status'] === 'early_leave' ? 'out' : 'in');
         $actualTime = $validated['actual_time'] ?? $validated['actual_checkout_time'] ?? null;
 
-        $auditLogs = DB::transaction(function () use ($students, $validated, $request, $timezone, $batchId, $attendanceType, $actualTime) {
+        $dayStart = Carbon::parse($validated['date'], $timezone)->startOfDay();
+        $dayEnd = Carbon::parse($validated['date'], $timezone)->endOfDay();
+        $absentMorningIds = [];
+        if ($attendanceType === 'out') {
+            // Murid yang sakit, izin, atau alpa tidak diberi presensi pulang & tidak dikirimi notif sore
+            $absentMorningIds = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
+                ->where('type', 'in')
+                ->whereIn('status', ['sick', 'excused', 'absent'])
+                ->pluck('student_id')
+                ->all();
+        }
+
+        $auditLogs = DB::transaction(function () use ($students, $validated, $request, $timezone, $batchId, $attendanceType, $actualTime, $absentMorningIds) {
             $logs = [];
             foreach ($students as $student) {
+                if ($attendanceType === 'out' && in_array($student->id, $absentMorningIds, true)) {
+                    continue;
+                }
                 $logs[] = $this->applyManualStatusForStudent(
                     $student,
                     $validated['date'],
