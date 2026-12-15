@@ -357,7 +357,7 @@ export function FollowUpModal({ isOpen, onClose, studentRow, period, currentUser
 export function EvaluationConfigModal({ isOpen, onClose, config, academicYear, onSaved }) {
   const [form, setForm] = useState(config || null);
   const [holidays, setHolidays] = useState([]);
-  const [newHoliday, setNewHoliday] = useState({ date: '', name: '', type: 'school' });
+  const [newHoliday, setNewHoliday] = useState({ start_date: '', end_date: '', name: '', type: 'school' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -387,11 +387,20 @@ export function EvaluationConfigModal({ isOpen, onClose, config, academicYear, o
 
   const addHoliday = async (e) => {
     e.preventDefault();
-    if (!newHoliday.date || !newHoliday.name) return;
+    if (!newHoliday.start_date || !newHoliday.name) return;
+    setMsg('');
     try {
-      const res = await api.post('/holidays', { ...newHoliday, academic_year: academicYear });
-      setHolidays((prev) => [...prev, res.data.holiday]);
-      setNewHoliday({ date: '', name: '', type: 'school' });
+      const res = await api.post('/holidays', {
+        start_date: newHoliday.start_date,
+        end_date: newHoliday.end_date || newHoliday.start_date,
+        name: newHoliday.name,
+        type: newHoliday.type,
+        academic_year: academicYear,
+      });
+      const listRes = await api.get('/holidays');
+      setHolidays(listRes.data || []);
+      setNewHoliday({ start_date: '', end_date: '', name: '', type: 'school' });
+      setMsg(res.data?.message || 'Hari libur berhasil ditambahkan.');
       onSaved?.();
     } catch (err) {
       setMsg(err.response?.data?.message || 'Gagal menambah hari libur.');
@@ -528,23 +537,47 @@ export function EvaluationConfigModal({ isOpen, onClose, config, academicYear, o
             <h4 className="text-xs font-black uppercase tracking-wider text-gray-700 flex items-center gap-2">
               <Calendar size={14} /> Kalender Akademik & Hari Libur
             </h4>
-            <form onSubmit={addHoliday} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-              <input
-                type="date"
-                required
-                value={newHoliday.date}
-                onChange={(e) => setNewHoliday((h) => ({ ...h, date: e.target.value }))}
-                className="nb-input"
-              />
-              <input
-                type="text"
-                required
-                value={newHoliday.name}
-                onChange={(e) => setNewHoliday((h) => ({ ...h, name: e.target.value }))}
-                className="nb-input sm:col-span-2"
-                placeholder="Nama hari libur / kegiatan non-KBM"
-              />
-              <button type="submit" className="nb-btn nb-btn-yellow justify-center">
+            <form onSubmit={addHoliday} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+              <div className="sm:col-span-3">
+                <label className="block text-[10px] font-black uppercase text-gray-500 mb-1">Tanggal Mulai</label>
+                <input
+                  type="date"
+                  required
+                  value={newHoliday.start_date}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewHoliday((h) => ({
+                      ...h,
+                      start_date: val,
+                      end_date: h.end_date && h.end_date < val ? val : h.end_date,
+                    }));
+                  }}
+                  className="nb-input"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[10px] font-black uppercase text-gray-500 mb-1">Tanggal Selesai</label>
+                <input
+                  type="date"
+                  min={newHoliday.start_date || undefined}
+                  value={newHoliday.end_date}
+                  onChange={(e) => setNewHoliday((h) => ({ ...h, end_date: e.target.value }))}
+                  className="nb-input"
+                  title="Kosongkan jika hanya 1 hari"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-[10px] font-black uppercase text-gray-500 mb-1">Keterangan Libur</label>
+                <input
+                  type="text"
+                  required
+                  value={newHoliday.name}
+                  onChange={(e) => setNewHoliday((h) => ({ ...h, name: e.target.value }))}
+                  className="nb-input"
+                  placeholder="Nama hari libur / kegiatan non-KBM"
+                />
+              </div>
+              <button type="submit" className="nb-btn nb-btn-yellow justify-center sm:col-span-2">
                 <Plus size={14} /> Tambah
               </button>
             </form>

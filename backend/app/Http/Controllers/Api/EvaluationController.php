@@ -382,19 +382,49 @@ class EvaluationController extends Controller
         }
 
         $validated = $request->validate([
-            'date'          => 'required|date|unique:holidays,date',
+            'date'          => 'required_without:start_date|nullable|date',
+            'start_date'    => 'required_without:date|nullable|date',
+            'end_date'      => 'nullable|date|after_or_equal:start_date',
             'name'          => 'required|string|max:255',
             'type'          => 'required|in:national,school,semester_break',
             'academic_year' => 'nullable|string|max:20',
             'notes'         => 'nullable|string|max:500',
         ]);
 
-        $holiday = Holiday::create([
-            ...$validated,
-            'created_by' => $request->user()->name,
-        ]);
+        $start = \Carbon\Carbon::parse($validated['start_date'] ?? $validated['date'])->startOfDay();
+        $end = !empty($validated['end_date'])
+            ? \Carbon\Carbon::parse($validated['end_date'])->startOfDay()
+            : $start->copy();
 
-        return response()->json(['message' => 'Hari libur berhasil ditambahkan', 'holiday' => $holiday], 201);
+        if ($start->diffInDays($end) > 366) {
+            return response()->json(['message' => 'Rentang tanggal libur maksimal 366 hari.'], 422);
+        }
+
+        $created = [];
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $created[] = Holiday::updateOrCreate(
+                ['date' => $d->format('Y-m-d')],
+                [
+                    'name'          => $validated['name'],
+                    'type'          => $validated['type'],
+                    'academic_year' => $validated['academic_year'] ?? null,
+                    'notes'         => $validated['notes'] ?? null,
+                    'created_by'    => $request->user()->name,
+                ]
+            );
+        }
+
+        $count = count($created);
+        $msg = $count > 1
+            ? "{$count} hari libur berhasil ditambahkan"
+            : 'Hari libur berhasil ditambahkan';
+
+        return response()->json([
+            'message'  => $msg,
+            'holiday'  => $created[0] ?? null,
+            'holidays' => $created,
+            'count'    => $count,
+        ], 201);
     }
 
     public function destroyHoliday(Request $request, Holiday $holiday)
