@@ -37,7 +37,9 @@ class DashboardController extends Controller
         $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
         $presentToday = 0;
         $lateToday = 0;
-        $excusedSickToday = 0;
+        $sickToday = 0;
+        $excusedToday = 0;
+        $absentToday = 0;
         $notAttendedToday = 0;
         $byClass = [];
 
@@ -57,8 +59,12 @@ class DashboardController extends Controller
                 if ($st === 'late') {
                     $lateToday++;
                 }
-            } elseif (in_array($st, ['sick', 'excused'], true)) {
-                $excusedSickToday++;
+            } elseif ($st === 'sick') {
+                $sickToday++;
+            } elseif ($st === 'excused') {
+                $excusedToday++;
+            } elseif ($st === 'absent') {
+                $absentToday++;
             } else {
                 $notAttendedToday++;
             }
@@ -88,7 +94,10 @@ class DashboardController extends Controller
             'present_today'      => $presentToday,
             'late_today'         => $lateToday,
             'not_attended_today' => $notAttendedToday,
-            'excused_sick_today' => $excusedSickToday,
+            'sick_today'         => $sickToday,
+            'excused_today'      => $excusedToday,
+            'absent_today'       => $absentToday,
+            'excused_sick_today' => $sickToday + $excusedToday,
             'attendance_rate'    => $attendanceRate,
             'class_attendance'   => $classAttendance,
         ];
