@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Bell, Calendar, ClipboardCheck, Edit3, Users, UserCheck, UserX,
-  Search, X, Send, CheckCircle2, Clock, Layers, Download, FileText, FileSpreadsheet
+  Search, X, Send, CheckCircle2, Clock, Layers, Download, FileText, FileSpreadsheet,
+  ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -144,10 +145,37 @@ export default function ManualAttendancePage() {
   });
   const [massConfirmOpen, setMassConfirmOpen] = useState(false);
 
+  const [sortField, setSortField] = useState(null);
+  const [sortDir, setSortDir] = useState('asc');
+
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDir('asc');
+    }
+    setPage(1);
+  };
+
+  const renderSortIcon = (field) => {
+    if (sortField !== field) return <ArrowUpDown size={12} className="inline ml-1 opacity-50" />;
+    return sortDir === 'asc'
+      ? <ArrowUp size={12} className="inline ml-1 text-[#ffed4a]" />
+      : <ArrowDown size={12} className="inline ml-1 text-[#ffed4a]" />;
+  };
+
   const fetchManualAttendance = (targetPage = page) => {
     setLoading(true);
     api.get('/manual-attendance', {
-      params: { date: selectedDate, search, grade: selectedGrade, class_name: selectedClass, page: targetPage },
+      params: {
+        date: selectedDate,
+        search,
+        grade: selectedGrade,
+        class_name: selectedClass,
+        page: targetPage,
+        ...(sortField ? { sort: sortField, dir: sortDir } : {}),
+      },
     })
       .then((res) => {
         setSummary(res.data.summary ?? { hadir: 0, tidak_hadir: 0, total_students: 0 });
@@ -170,7 +198,7 @@ export default function ManualAttendancePage() {
   useEffect(() => {
     setPage(1);
     fetchManualAttendance(1);
-  }, [selectedDate, selectedGrade, selectedClass]);
+  }, [selectedDate, selectedGrade, selectedClass, sortField, sortDir]);
 
   const handleExport = async (fmt) => {
     if (fmt === 'csv' || fmt === 'xlsx') {
@@ -514,12 +542,48 @@ export default function ManualAttendancePage() {
             <thead>
               <tr>
                 <th className="w-12 text-center">No.</th>
-                <th>Nama Murid</th>
-                <th>NISN</th>
-                <th>Kelas</th>
-                <th className="text-center">Jam Presensi Masuk</th>
-                <th className="text-center">Jam Presensi Pulang</th>
-                <th className="text-center">Status</th>
+                <th
+                  onClick={() => handleSort('name')}
+                  className="cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan Nama Murid"
+                >
+                  Nama Murid {renderSortIcon('name')}
+                </th>
+                <th
+                  onClick={() => handleSort('nisn')}
+                  className="cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan NISN"
+                >
+                  NISN {renderSortIcon('nisn')}
+                </th>
+                <th
+                  onClick={() => handleSort('class_name')}
+                  className="cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan Kelas"
+                >
+                  Kelas {renderSortIcon('class_name')}
+                </th>
+                <th
+                  onClick={() => handleSort('check_in_at')}
+                  className="text-center cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan Jam Presensi Masuk"
+                >
+                  Jam Presensi Masuk {renderSortIcon('check_in_at')}
+                </th>
+                <th
+                  onClick={() => handleSort('check_out_at')}
+                  className="text-center cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan Jam Presensi Pulang"
+                >
+                  Jam Presensi Pulang {renderSortIcon('check_out_at')}
+                </th>
+                <th
+                  onClick={() => handleSort('status')}
+                  className="text-center cursor-pointer select-none hover:bg-white/10 transition-colors"
+                  title="Urutkan berdasarkan Status"
+                >
+                  Status {renderSortIcon('status')}
+                </th>
                 <th className="text-center">Aksi</th>
               </tr>
             </thead>

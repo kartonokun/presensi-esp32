@@ -647,7 +647,7 @@ void sendAttendanceWithPhoto(String uid, camera_fb_t *fb) {
     http.addHeader("Accept", "application/json");
     http.addHeader("X-Device-Token", deviceToken);
     http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
-    http.setTimeout(20000);
+    http.setTimeout(10000);
 
     res = http.POST(postBuf, totalLength);
     if (res > 0) {
@@ -684,7 +684,7 @@ void sendAttendanceNoPhoto(String uid) {
     http.setReuse(false);
     http.addHeader("Content-Type", "application/json");
     http.addHeader("X-Device-Token", deviceToken);
-    http.setTimeout(12000);
+    http.setTimeout(8000);
 
     res = http.POST(payload);
     if (res > 0) {
@@ -803,13 +803,10 @@ void loop() {
 
   // ── Ambil Foto & Kirim (jeda stream sementara agar cepat & tidak bentrok) ─
   isCapturing = true;
-  // Buang frame lama di buffer, beri jeda agar siswa menatap kamera & sensor menangkap frame baru
+  // Beri waktu stream_handler melepas buffer kamera jika sedang mengirim frame
+  delay(60);
+  // Buang 1 frame lama di buffer, lalu ambil frame terbaru untuk dikirim
   camera_fb_t *flush_fb = esp_camera_fb_get();
-  if (flush_fb) {
-    esp_camera_fb_return(flush_fb);
-  }
-  delay(200);
-  flush_fb = esp_camera_fb_get();
   if (flush_fb) {
     esp_camera_fb_return(flush_fb);
   }

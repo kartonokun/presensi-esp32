@@ -213,8 +213,8 @@ class AttendanceController extends Controller
             \Illuminate\Support\Facades\Log::warning('Broadcast AttendanceScanned gagal', ['error' => $e->getMessage()]);
         }
 
-        // ── Kirim notifikasi WA/Telegram ke orang tua (via queue) ────────────
-        SendAttendanceNotification::dispatch($attendance);
+        // ── Kirim notifikasi WA/Telegram ke orang tua setelah respon HTTP dikirim ─
+        SendAttendanceNotification::dispatchAfterResponse($attendance);
 
         return response()->json([
             'status'     => 'success',

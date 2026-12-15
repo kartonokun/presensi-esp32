@@ -59,12 +59,11 @@ class ManualAttendanceController extends Controller
         }
         $tidakHadirCount = max(0, $totalStudents - $hadirCount);
 
-        // Filtered & paginated student list
+        // Filtered & sorted student list (across all pages)
         $query = $this->buildStudentQuery($request);
+        $students = $query->orderBy('class_name')->orderBy('name')->get();
 
-        $paginated = $query->orderBy('class_name')->orderBy('name')->paginate(25);
-
-        $rows = collect($paginated->items())->map(function ($student) use ($inByStudent, $outByStudent, $timezone) {
+        $allRows = $students->map(function ($student) use ($inByStudent, $outByStudent, $timezone) {
             $in = $inByStudent[$student->id] ?? null;
             $out = $outByStudent[$student->id] ?? null;
 
@@ -90,7 +89,30 @@ class ManualAttendanceController extends Controller
                 'officer_name' => $out?->officer_name ?? $in?->officer_name ?? null,
                 'notes'        => $out?->notes ?? $in?->notes ?? null,
             ];
-        });
+        })->all();
+
+        $sortField = $request->input('sort');
+        $sortDir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+        if (in_array($sortField, ['name', 'nisn', 'class_name', 'check_in_at', 'check_out_at', 'status'], true)) {
+            usort($allRows, function ($a, $b) use ($sortField, $sortDir) {
+                $va = $a[$sortField] ?? null;
+                $vb = $b[$sortField] ?? null;
+                // Keep empty check-in/check-out times at the bottom regardless of direction
+                if (in_array($sortField, ['check_in_at', 'check_out_at'], true)) {
+                    if ($va === null && $vb === null) return strcmp((string) $a['name'], (string) $b['name']);
+                    if ($va === null) return 1;
+                    if ($vb === null) return -1;
+                }
+                $cmp = strnatcasecmp((string) $va, (string) $vb);
+                return $sortDir === 'desc' ? -$cmp : $cmp;
+            });
+        }
+
+        $perPage = 25;
+        $total = count($allRows);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, (int) $request->input('page', 1)), $lastPage);
+        $rows = array_slice($allRows, ($page - 1) * $perPage, $perPage);
 
         $classes = Student::query()
             ->whereNotNull('class_name')
@@ -116,9 +138,9 @@ class ManualAttendanceController extends Controller
             'classes'      => $classes,
             'recent_logs'  => $recentLogs,
             'data'         => $rows,
-            'current_page' => $paginated->currentPage(),
-            'last_page'    => $paginated->lastPage(),
-            'total'        => $paginated->total(),
+            'current_page' => $page,
+            'last_page'    => $lastPage,
+            'total'        => $total,
         ]);
     }
 
