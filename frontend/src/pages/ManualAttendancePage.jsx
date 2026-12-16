@@ -14,6 +14,7 @@ import Skeleton from '../components/Skeleton';
 
 const MANUAL_STATUS_OPTIONS = [
   { value: 'present', label: 'Hadir' },
+  { value: 'late', label: 'Terlambat' },
   { value: 'sick', label: 'Sakit' },
   { value: 'excused', label: 'Izin' },
   { value: 'early_leave', label: 'Pulang Cepat' },
@@ -22,7 +23,15 @@ const MANUAL_STATUS_OPTIONS = [
   { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
 ];
 
-const MASS_STATUS_OPTIONS = [
+const MASS_STATUS_OPTIONS_IN = [
+  { value: 'late', label: 'Terlambat' },
+  { value: 'school_duty', label: 'Tugas Sekolah' },
+  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
+  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
+];
+
+const MASS_STATUS_OPTIONS_OUT = [
+  { value: 'present', label: 'Hadir' },
   { value: 'early_leave', label: 'Pulang Cepat' },
   { value: 'school_duty', label: 'Tugas Sekolah' },
   { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
@@ -942,7 +951,14 @@ export default function ManualAttendancePage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setMassModal(prev => ({ ...prev, attendance_type: 'in' }))}
+                    onClick={() => setMassModal(prev => {
+                      const validValues = MASS_STATUS_OPTIONS_IN.map(o => o.value);
+                      return {
+                        ...prev,
+                        attendance_type: 'in',
+                        status: validValues.includes(prev.status) ? prev.status : 'policy_exempt',
+                      };
+                    })}
                     className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
                       massModal.attendance_type === 'in'
                         ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
@@ -953,7 +969,14 @@ export default function ManualAttendancePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMassModal(prev => ({ ...prev, attendance_type: 'out' }))}
+                    onClick={() => setMassModal(prev => {
+                      const validValues = MASS_STATUS_OPTIONS_OUT.map(o => o.value);
+                      return {
+                        ...prev,
+                        attendance_type: 'out',
+                        status: validValues.includes(prev.status) ? prev.status : 'policy_exempt',
+                      };
+                    })}
                     className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
                       massModal.attendance_type === 'out'
                         ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
@@ -982,7 +1005,7 @@ export default function ManualAttendancePage() {
                   }}
                   required
                 >
-                  {MASS_STATUS_OPTIONS.map(opt => (
+                  {(massModal.attendance_type === 'in' ? MASS_STATUS_OPTIONS_IN : MASS_STATUS_OPTIONS_OUT).map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
