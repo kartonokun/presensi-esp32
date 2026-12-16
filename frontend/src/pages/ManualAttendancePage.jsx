@@ -371,7 +371,8 @@ export default function ManualAttendancePage() {
     }
   };
 
-  const selectedMassLabel = MASS_STATUS_OPTIONS.find(o => o.value === massModal.status)?.label || massModal.status;
+  const selectedMassLabel = (massModal.attendance_type === 'in' ? MASS_STATUS_OPTIONS_IN : MASS_STATUS_OPTIONS_OUT)
+    .find(o => o.value === massModal.status)?.label || massModal.status;
 
   return (
     <div className="space-y-6">
