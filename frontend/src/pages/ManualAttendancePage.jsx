@@ -14,13 +14,11 @@ import Skeleton from '../components/Skeleton';
 
 const MANUAL_STATUS_OPTIONS = [
   { value: 'present', label: 'Hadir' },
-  { value: 'late', label: 'Terlambat' },
   { value: 'sick', label: 'Sakit' },
   { value: 'excused', label: 'Izin' },
-  { value: 'early_leave', label: 'Pulang Cepat' },
-  { value: 'school_duty', label: 'Tugas Sekolah' },
+  { value: 'absent', label: 'Alpa' },
+  { value: 'late', label: 'Terlambat' },
   { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
-  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
 ];
 
 const MASS_STATUS_OPTIONS_IN = [
@@ -33,9 +31,7 @@ const MASS_STATUS_OPTIONS_IN = [
 const MASS_STATUS_OPTIONS_OUT = [
   { value: 'present', label: 'Hadir' },
   { value: 'early_leave', label: 'Pulang Cepat' },
-  { value: 'school_duty', label: 'Tugas Sekolah' },
   { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
-  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
 ];
 
 const STATUS_BADGE_MAP = {
@@ -978,7 +974,7 @@ export default function ManualAttendancePage() {
                       return {
                         ...prev,
                         attendance_type: 'in',
-                        status: validValues.includes(prev.status) ? prev.status : 'policy_exempt',
+                        status: validValues.includes(prev.status) ? prev.status : 'present',
                       };
                     })}
                     className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
@@ -996,7 +992,7 @@ export default function ManualAttendancePage() {
                       return {
                         ...prev,
                         attendance_type: 'out',
-                        status: validValues.includes(prev.status) ? prev.status : 'policy_exempt',
+                        status: validValues.includes(prev.status) ? prev.status : 'present',
                       };
                     })}
                     className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${

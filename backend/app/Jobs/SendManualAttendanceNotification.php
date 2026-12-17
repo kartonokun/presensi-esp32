@@ -28,6 +28,7 @@ class SendManualAttendanceNotification implements ShouldQueue
         return match ($status) {
             'sick'            => '🤒 SAKIT',
             'excused'         => '📝 IZIN',
+            'absent'          => '❌ ALPA',
             'early_leave'     => '🏠 PULANG CEPAT',
             'school_duty'     => '🏫 TUGAS SEKOLAH',
             'remote_learning' => '💻 PEMBELAJARAN JARAK JAUH (PJJ)',
