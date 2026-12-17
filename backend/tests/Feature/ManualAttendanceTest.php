@@ -122,10 +122,10 @@ class ManualAttendanceTest extends TestCase
         ]);
         $massIn->assertStatus(200)->assertJsonPath('updated_count', 2);
 
-        // 5. Sakit & Izin are disallowed on Mass Update
+        // 5. Invalid status is disallowed on Mass Update
         $this->postJson('/api/manual-attendance/mass', [
             'date'         => '2026-12-10',
-            'status'       => 'sick',
+            'status'       => 'invalid_status',
             'officer_name' => 'Admin',
             'notes'        => 'Harus ditolak',
         ])->assertStatus(422);

@@ -632,7 +632,6 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                   <th className="p-3 text-center">Sakit</th>
                   <th className="p-3 text-center">Izin</th>
                   <th className="p-3 text-center">Alpa</th>
-                  <th className="p-3 text-center">Tugas Sekolah</th>
                   <th className="p-3 text-center">PJJ</th>
                   <th className="p-3 text-center">Pulang Cepat</th>
                   <th className="p-3 text-center">Persentase</th>
@@ -643,13 +642,13 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
               <tbody className="divide-y divide-black/10">
                 {loading ? (
                   <tr>
-                    <td colSpan={16} className="p-10 text-center font-bold text-gray-500">
+                    <td colSpan={15} className="p-10 text-center font-bold text-gray-500">
                       <Loader2 className="animate-spin inline mr-2" size={16} /> Menghitung evaluasi kehadiran...
                     </td>
                   </tr>
                 ) : records.length === 0 ? (
                   <tr>
-                    <td colSpan={16} className="p-10 text-center font-bold text-gray-400">
+                    <td colSpan={15} className="p-10 text-center font-bold text-gray-400">
                       Tidak ada data murid sesuai filter.
                     </td>
                   </tr>
@@ -667,7 +666,6 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                     <td className="p-3 text-center font-bold">{r.sakit}</td>
                     <td className="p-3 text-center font-bold">{r.izin}</td>
                     <td className="p-3 text-center font-bold text-rose-700">{r.alpa}</td>
-                    <td className="p-3 text-center font-bold">{r.tugas_sekolah}</td>
                     <td className="p-3 text-center font-bold">{r.pjj}</td>
                     <td className="p-3 text-center font-bold">{r.pulang_cepat}</td>
                     <td className="p-3 text-center font-black text-[#6d28d9]">{r.attendance_rate}%</td>

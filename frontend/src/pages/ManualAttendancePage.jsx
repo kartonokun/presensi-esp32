@@ -22,10 +22,12 @@ const MANUAL_STATUS_OPTIONS = [
 ];
 
 const MASS_STATUS_OPTIONS_IN = [
+  { value: 'present', label: 'Hadir' },
+  { value: 'sick', label: 'Sakit' },
+  { value: 'excused', label: 'Izin' },
+  { value: 'absent', label: 'Alpa' },
   { value: 'late', label: 'Terlambat' },
-  { value: 'school_duty', label: 'Tugas Sekolah' },
   { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
-  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
 ];
 
 const MASS_STATUS_OPTIONS_OUT = [
@@ -154,7 +156,7 @@ export default function ManualAttendancePage() {
     isOpen: false,
     submitting: false,
     attendance_type: 'in',
-    status: 'policy_exempt',
+    status: 'present',
     officer_name: '',
     notes: '',
     actual_time: currentHM(),
@@ -303,7 +305,7 @@ export default function ManualAttendancePage() {
       isOpen: true,
       submitting: false,
       attendance_type: 'in',
-      status: 'policy_exempt',
+      status: 'present',
       officer_name: user?.name || '',
       notes: '',
       actual_time: currentHM(),

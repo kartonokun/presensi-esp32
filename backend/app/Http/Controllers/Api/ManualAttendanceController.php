@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 class ManualAttendanceController extends Controller
 {
     public const MANUAL_STATUSES = ['present', 'late', 'sick', 'excused', 'absent', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
-    public const MASS_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
+    public const MASS_STATUSES = ['present', 'sick', 'excused', 'absent', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
     public const PRESENT_STATUSES = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
 
     public function index(Request $request)
