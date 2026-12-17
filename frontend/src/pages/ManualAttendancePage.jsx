@@ -92,6 +92,7 @@ export default function ManualAttendancePage() {
     hadir: 0,
     terlambat: 0,
     belum_presensi: 0,
+    belum_presensi_pulang: 0,
     sakit: 0,
     izin: 0,
     alpa: 0,
@@ -373,6 +374,10 @@ export default function ManualAttendancePage() {
 
   const selectedMassLabel = (massModal.attendance_type === 'in' ? MASS_STATUS_OPTIONS_IN : MASS_STATUS_OPTIONS_OUT)
     .find(o => o.value === massModal.status)?.label || massModal.status;
+  const massExcludedCount = massModal.attendance_type === 'out'
+    ? (summary.sakit ?? 0) + (summary.izin ?? 0) + (summary.alpa ?? 0)
+    : 0;
+  const massTargetCount = Math.max(0, (summary.total_students ?? 0) - massExcludedCount);
 
   return (
     <div className="space-y-6">
@@ -450,8 +455,8 @@ export default function ManualAttendancePage() {
         </div>
       </div>
 
-      {/* 8 Ringkasan Presensi Harian (4x2 Simetris, sinkron dengan Dashboard) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 9 Ringkasan Presensi Harian (3x3 Simetris, sinkron dengan Dashboard) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="nb-card p-5 flex items-center justify-between bg-white">
           <div>
             <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Total Murid</div>
@@ -487,12 +492,34 @@ export default function ManualAttendancePage() {
 
         <div className="nb-card p-5 flex items-center justify-between bg-white">
           <div>
-            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Belum Presensi</div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Belum Presensi Masuk</div>
             <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.belum_presensi ?? 0}</div>
             <div className="text-[11px] font-bold text-orange-700 mt-1">Perlu tindak lanjut piket</div>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#fb923c] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
             <Clock size={22} className="text-black" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Belum Presensi Pulang</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.belum_presensi_pulang ?? 0}</div>
+            <div className="text-[11px] font-bold text-indigo-700 mt-1">Murid hadir belum pulang</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#a78bfa] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <Clock size={22} className="text-black" />
+          </div>
+        </div>
+
+        <div className="nb-card p-5 flex items-center justify-between bg-white">
+          <div>
+            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Persentase Hadir</div>
+            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.attendance_rate ?? 0}%</div>
+            <div className="text-[11px] font-bold text-gray-600 mt-1">Tingkat kehadiran</div>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-[#ffed4a] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
+            <TrendingUp size={22} className="text-black" />
           </div>
         </div>
 
@@ -526,17 +553,6 @@ export default function ManualAttendancePage() {
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#f43f5e] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
             <UserX size={22} className="text-white" />
-          </div>
-        </div>
-
-        <div className="nb-card p-5 flex items-center justify-between bg-white">
-          <div>
-            <div className="text-xs font-black text-gray-500 uppercase tracking-wider">Persentase Hadir</div>
-            <div className="text-3xl font-black text-[#0d0d0d] mt-1">{summary.attendance_rate ?? 0}%</div>
-            <div className="text-[11px] font-bold text-gray-600 mt-1">Tingkat kehadiran</div>
-          </div>
-          <div className="w-12 h-12 rounded-xl bg-[#ffed4a] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center">
-            <TrendingUp size={22} className="text-black" />
           </div>
         </div>
       </div>
@@ -942,7 +958,12 @@ export default function ManualAttendancePage() {
             <form onSubmit={handleMassRequestSubmit} className="p-6 space-y-4">
               <div className="p-3 rounded-xl bg-[#faf6ef] border-2 border-black text-xs font-extrabold text-[#0d0d0d] flex items-center justify-between">
                 <span>Tanggal Target</span>
-                <span className="text-[#6d28d9]">{formatDMY(selectedDate)} ({summary.total_students} murid)</span>
+                <span className="text-[#6d28d9] text-right">
+                  {formatDMY(selectedDate)} ({massTargetCount} murid
+                  {massModal.attendance_type === 'out' && massExcludedCount > 0
+                    ? ` · ${massExcludedCount} Sakit/Izin/Alpa dilewati`
+                    : ''})
+                </span>
               </div>
 
               <div>
@@ -1033,7 +1054,7 @@ export default function ManualAttendancePage() {
                 <p className="text-[11px] font-semibold text-purple-900">
                   {massModal.attendance_type === 'in'
                     ? 'Waktu masuk seluruh murid dicatat sesuai jam ini dan notifikasi WA langsung dikirim ke orang tua.'
-                    : 'Jam presensi masuk tetap dipertahankan, waktu pulang dicatat sesuai jam ini, dan notifikasi WA langsung dikirim ke orang tua.'}
+                    : 'Jam presensi masuk tetap dipertahankan, waktu pulang dicatat sesuai jam ini, dan notifikasi WA langsung dikirim ke orang tua (murid Sakit/Izin/Alpa otomatis dilewati).'}
                 </p>
               </div>
 
@@ -1092,7 +1113,7 @@ export default function ManualAttendancePage() {
         onClose={() => setMassConfirmOpen(false)}
         onConfirm={executeMassUpdate}
         title="Konfirmasi Presensi Massal"
-        message={`Anda akan menerapkan ${massModal.attendance_type === 'in' ? 'Presensi Masuk' : 'Presensi Pulang'} (${selectedMassLabel}, pukul ${massModal.actual_time} WIB) kepada seluruh murid dan mengirim notifikasi ke WhatsApp orang tua. Lanjutkan?`}
+        message={`Anda akan menerapkan ${massModal.attendance_type === 'in' ? 'Presensi Masuk' : 'Presensi Pulang'} (${selectedMassLabel}, pukul ${massModal.actual_time} WIB) kepada ${massTargetCount} murid${massModal.attendance_type === 'out' && massExcludedCount > 0 ? ` (${massExcludedCount} murid Sakit/Izin/Alpa otomatis dilewati)` : ''} dan mengirim notifikasi ke WhatsApp orang tua. Lanjutkan?`}
         confirmText="Terapkan ke Semua"
         cancelText="Batal"
         type="warning"

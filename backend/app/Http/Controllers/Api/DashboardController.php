@@ -26,7 +26,11 @@ class DashboardController extends Controller
             ->get(['student_id', 'type', 'status']);
 
         $statusByStudent = [];
+        $hasOutByStudent = [];
         foreach ($todayAttendances as $att) {
+            if ($att->type === 'out') {
+                $hasOutByStudent[$att->student_id] = true;
+            }
             if ($att->type === 'out' && in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
                 $statusByStudent[$att->student_id] = $att->status;
             } elseif ($att->type === 'in' || !isset($statusByStudent[$att->student_id])) {
@@ -41,6 +45,7 @@ class DashboardController extends Controller
         $excusedToday = 0;
         $absentToday = 0;
         $notAttendedToday = 0;
+        $notCheckedOutToday = 0;
         $byClass = [];
 
         foreach ($students as $student) {
@@ -58,6 +63,9 @@ class DashboardController extends Controller
                 $byClass[$cls]['present_today']++;
                 if ($st === 'late') {
                     $lateToday++;
+                }
+                if (!isset($hasOutByStudent[$student->id])) {
+                    $notCheckedOutToday++;
                 }
             } elseif ($st === 'sick') {
                 $sickToday++;
@@ -90,16 +98,17 @@ class DashboardController extends Controller
         usort($classAttendance, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate'] ?: strcmp($a['class_name'], $b['class_name']));
 
         return [
-            'total_students'     => $totalStudents,
-            'present_today'      => $presentToday,
-            'late_today'         => $lateToday,
-            'not_attended_today' => $notAttendedToday,
-            'sick_today'         => $sickToday,
-            'excused_today'      => $excusedToday,
-            'absent_today'       => $absentToday,
-            'excused_sick_today' => $sickToday + $excusedToday,
-            'attendance_rate'    => $attendanceRate,
-            'class_attendance'   => $classAttendance,
+            'total_students'        => $totalStudents,
+            'present_today'         => $presentToday,
+            'late_today'            => $lateToday,
+            'not_attended_today'    => $notAttendedToday,
+            'not_checked_out_today' => $notCheckedOutToday,
+            'sick_today'            => $sickToday,
+            'excused_today'         => $excusedToday,
+            'absent_today'          => $absentToday,
+            'excused_sick_today'    => $sickToday + $excusedToday,
+            'attendance_rate'       => $attendanceRate,
+            'class_attendance'      => $classAttendance,
         ];
     }
 

@@ -27,6 +27,7 @@ export default function DashboardPage() {
     present_today: 0,
     late_today: 0,
     not_attended_today: 0,
+    not_checked_out_today: 0,
     sick_today: 0,
     excused_today: 0,
     absent_today: 0,
@@ -57,11 +58,12 @@ export default function DashboardPage() {
     { label: 'Total Murid', value: stats.total_students ?? 0, subtext: 'Murid aktif terdaftar', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
     { label: 'Hadir Hari Ini', value: stats.present_today ?? 0, subtext: 'Sudah melakukan presensi', icon: ClipboardCheck, bgColor: 'bg-[#84cc16] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
     { label: 'Terlambat', value: stats.late_today ?? 0, subtext: 'Kedisiplinan waktu hari ini', icon: AlertTriangle, bgColor: 'bg-[#facc15] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
-    { label: 'Belum Presensi', value: stats.not_attended_today ?? 0, subtext: 'Perlu tindak lanjut piket', icon: Clock, bgColor: 'bg-[#fb923c] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Belum Presensi Masuk', value: stats.not_attended_today ?? 0, subtext: 'Perlu tindak lanjut piket', icon: Clock, bgColor: 'bg-[#fb923c] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Belum Presensi Pulang', value: stats.not_checked_out_today ?? 0, subtext: 'Murid hadir belum pulang', icon: Clock, bgColor: 'bg-[#a78bfa] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
+    { label: 'Persentase Hadir', value: `${stats.attendance_rate ?? 0}%`, subtext: 'Tingkat kehadiran hari ini', icon: TrendingUp, bgColor: 'bg-white text-[#0d0d0d]', iconBg: 'bg-[#facc15] text-[#0d0d0d]' },
     { label: 'Sakit', value: stats.sick_today ?? 0, subtext: 'Ketidakhadiran sakit', icon: Stethoscope, bgColor: 'bg-[#38bdf8] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
     { label: 'Izin', value: stats.excused_today ?? 0, subtext: 'Ketidakhadiran izin', icon: FileText, bgColor: 'bg-[#22d3ee] text-[#0d0d0d]', iconBg: 'bg-black/10 text-[#0d0d0d]' },
     { label: 'Alpa', value: stats.absent_today ?? 0, subtext: 'Tanpa keterangan', icon: UserX, bgColor: 'bg-[#f43f5e] text-white', iconBg: 'bg-white/20 text-white' },
-    { label: 'Persentase Hadir', value: `${stats.attendance_rate ?? 0}%`, subtext: 'Tingkat kehadiran hari ini', icon: TrendingUp, bgColor: 'bg-white text-[#0d0d0d]', iconBg: 'bg-[#facc15] text-[#0d0d0d]' },
   ];
 
   return (
@@ -81,10 +83,10 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      {/* 8 Main Stat Cards (4x2 Symmetrical Grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* 9 Main Stat Cards (3x3 Symmetrical Grid) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {loadingStats
-          ? Array.from({ length: 8 }).map((_, i) => <Skeleton.StatCard key={i} />)
+          ? Array.from({ length: 9 }).map((_, i) => <Skeleton.StatCard key={i} />)
           : statCards.map(card => <StatCard key={card.label} {...card} />)
         }
       </div>

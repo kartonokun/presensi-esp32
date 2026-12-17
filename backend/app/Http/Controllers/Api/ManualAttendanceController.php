@@ -57,6 +57,7 @@ class ManualAttendanceController extends Controller
         $hadirCount = 0;
         $terlambatCount = 0;
         $belumPresensiCount = 0;
+        $belumPresensiPulangCount = 0;
         $sakitCount = 0;
         $izinCount = 0;
         $alpaCount = 0;
@@ -68,6 +69,9 @@ class ManualAttendanceController extends Controller
                 $hadirCount++;
                 if ($st === 'late') {
                     $terlambatCount++;
+                }
+                if (!isset($outByStudent[$sid])) {
+                    $belumPresensiPulangCount++;
                 }
             } elseif ($st === 'sick') {
                 $sakitCount++;
@@ -154,10 +158,11 @@ class ManualAttendanceController extends Controller
         return response()->json([
             'date'         => $date,
             'summary'      => [
-                'hadir'           => $hadirCount,
-                'terlambat'       => $terlambatCount,
-                'belum_presensi'  => $belumPresensiCount,
-                'sakit'           => $sakitCount,
+                'hadir'                 => $hadirCount,
+                'terlambat'             => $terlambatCount,
+                'belum_presensi'        => $belumPresensiCount,
+                'belum_presensi_pulang' => $belumPresensiPulangCount,
+                'sakit'                 => $sakitCount,
                 'izin'            => $izinCount,
                 'alpa'            => $alpaCount,
                 'tidak_hadir'     => $tidakHadirCount,
@@ -416,10 +421,17 @@ class ManualAttendanceController extends Controller
 
         $this->clearDashboardCaches($validated['date']);
 
+        $skippedCount = $attendanceType === 'out' ? count($absentMorningIds) : 0;
+        $msg = 'Presensi massal berhasil diterapkan kepada ' . count($auditLogs) . ' murid.';
+        if ($skippedCount > 0) {
+            $msg .= " ({$skippedCount} murid Sakit/Izin/Alpa dilewati).";
+        }
+
         return response()->json([
             'status'        => 'success',
             'updated_count' => count($auditLogs),
-            'message'       => 'Presensi massal berhasil diterapkan kepada ' . count($auditLogs) . ' murid.',
+            'skipped_count' => $skippedCount,
+            'message'       => $msg,
         ]);
     }
 
