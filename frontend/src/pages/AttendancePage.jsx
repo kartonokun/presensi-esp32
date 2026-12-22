@@ -3,13 +3,36 @@ import { format } from 'date-fns';
 import { id as idLocale } from 'date-fns/locale';
 import {
   Filter, Download, ArrowUpRight, ArrowDownLeft, Calendar, Camera, X,
-  ArrowUpDown, FileText, FileSpreadsheet, CalendarDays, CalendarRange, ClipboardList
+  ArrowUpDown, FileText, FileSpreadsheet, CalendarDays, CalendarRange, ClipboardList,
+  Edit3, Clock, CheckCircle2
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import api from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import Skeleton from '../components/Skeleton';
+
+const EDIT_STATUS_OPTIONS_IN = [
+  { value: 'present', label: 'Hadir' },
+  { value: 'sick', label: 'Sakit' },
+  { value: 'excused', label: 'Izin' },
+  { value: 'absent', label: 'Alpa' },
+  { value: 'late', label: 'Terlambat' },
+  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
+];
+
+const EDIT_STATUS_OPTIONS_OUT = [
+  { value: 'present', label: 'Hadir' },
+  { value: 'early_leave', label: 'Pulang Cepat' },
+  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
+  { value: 'policy_exempt', label: 'Presensi Digital Tidak Dilakukan (Kebijakan Sekolah)' },
+];
+
+const currentHM = () => {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
 
 const STATUS_LABELS = {
   present: 'HADIR',
@@ -117,6 +140,7 @@ function SortHeader({ label, ascKey, descKey, currentSort, onSort, className = '
 }
 
 export default function AttendancePage() {
+  const { user } = useAuth();
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('daily'); // 'daily' | 'weekly' | 'monthly'
 
@@ -131,6 +155,16 @@ export default function AttendancePage() {
   const [dailySort, setDailySort] = useState('newest');
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1 });
   const [photoModal, setPhotoModal] = useState({ isOpen: false, url: '', title: '' });
+  const [editModal, setEditModal] = useState({
+    isOpen: false,
+    submitting: false,
+    row: null,
+    attendance_type: 'in',
+    status: 'present',
+    actual_time: currentHM(),
+    officer_name: '',
+    notes: '',
+  });
 
   // Weekly & Monthly recap state
   const initialWeek = useMemo(() => getWeekBounds(), []);
@@ -155,6 +189,73 @@ export default function AttendancePage() {
     () => filterClassesByGrade(classOptions, dailyGrade),
     [classOptions, dailyGrade]
   );
+
+  const openEditModal = (row, defaultType = 'in') => {
+    const type = defaultType === 'out' ? 'out' : 'in';
+    const opts = type === 'in' ? EDIT_STATUS_OPTIONS_IN : EDIT_STATUS_OPTIONS_OUT;
+    const rawStatus = type === 'in' ? row.check_in_status : row.check_out_status;
+    const initialStatus = opts.some(o => o.value === rawStatus) ? rawStatus : opts[0].value;
+    const rawTime = type === 'in' ? row.check_in_time : row.check_out_time;
+    const initialTime = rawTime ? String(rawTime).slice(0, 5) : currentHM();
+    setEditModal({
+      isOpen: true,
+      submitting: false,
+      row,
+      attendance_type: type,
+      status: initialStatus,
+      actual_time: initialTime,
+      officer_name: user?.name || '',
+      notes: '',
+    });
+  };
+
+  const handleEditTypeChange = (nextType) => {
+    setEditModal(prev => {
+      if (!prev.row) return { ...prev, attendance_type: nextType };
+      const opts = nextType === 'in' ? EDIT_STATUS_OPTIONS_IN : EDIT_STATUS_OPTIONS_OUT;
+      const rawStatus = nextType === 'in' ? prev.row.check_in_status : prev.row.check_out_status;
+      const nextStatus = opts.some(o => o.value === rawStatus) ? rawStatus : opts[0].value;
+      const rawTime = nextType === 'in' ? prev.row.check_in_time : prev.row.check_out_time;
+      const nextTime = rawTime ? String(rawTime).slice(0, 5) : currentHM();
+      return {
+        ...prev,
+        attendance_type: nextType,
+        status: nextStatus,
+        actual_time: nextTime,
+      };
+    });
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editModal.row) return;
+    setEditModal(prev => ({ ...prev, submitting: true }));
+    try {
+      const res = await api.post('/manual-attendance/correct', {
+        student_id: editModal.row.student_id,
+        date: editModal.row.date,
+        attendance_type: editModal.attendance_type,
+        status: editModal.status,
+        actual_time: editModal.actual_time,
+        officer_name: editModal.officer_name,
+        notes: editModal.notes,
+      });
+      addToast({
+        type: 'success',
+        title: 'Presensi Diperbarui',
+        message: res.data?.message || 'Data presensi berhasil diperbarui.',
+      });
+      setEditModal(prev => ({ ...prev, isOpen: false, submitting: false }));
+      fetchData(pagination.current_page);
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Gagal Menyimpan',
+        message: err.response?.data?.message || 'Gagal memperbarui data presensi.',
+      });
+      setEditModal(prev => ({ ...prev, submitting: false }));
+    }
+  };
 
   const fetchData = (page = 1) => {
     setLoading(true);
@@ -354,7 +455,7 @@ export default function AttendancePage() {
 
     autoTable(doc, {
       startY: 25,
-      head: [['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran']],
+      head: [['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Efektif', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran']],
       body: monthlyData.records.map((rec, i) => [
         i + 1,
         rec.name,
@@ -599,14 +700,15 @@ export default function AttendancePage() {
                   <th>Presensi Pulang</th>
                   <th className="text-center">Foto Pulang</th>
                   <SortHeader label="Perangkat" ascKey="device_asc" descKey="device_desc" currentSort={dailySort} onSort={setDailySort} />
+                  <th className="text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <Skeleton.Table cols={9} rows={6} />
+                  <Skeleton.Table cols={10} rows={6} />
                 ) : records.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-0">
+                    <td colSpan={10} className="p-0">
                       <div className="flex flex-col items-center text-center justify-center min-h-[260px] p-8">
                         <div className="w-16 h-16 bg-[#6d28d9] border-[3px] border-black shadow-[4px_4px_0_#000] rounded-2xl flex items-center justify-center mb-4">
                           <Calendar size={30} className="text-white" />
@@ -682,6 +784,16 @@ export default function AttendancePage() {
                       )}
                     </td>
                     <td className="font-bold text-xs text-gray-700">{r.device_label ?? '-'}</td>
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(r, 'in')}
+                        className="nb-btn nb-btn-white !h-8 !px-2.5 text-[11px] font-black"
+                        title="Edit Presensi Masuk / Pulang"
+                      >
+                        <Edit3 size={12} /> Edit
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -851,13 +963,13 @@ export default function AttendancePage() {
                   <SortHeader label="Nama Murid" ascKey="name_asc" descKey="name_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="NISN" ascKey="nisn_asc" descKey="nisn_desc" currentSort={recapSort} onSort={setRecapSort} />
                   <SortHeader label="Kelas" ascKey="class_asc" descKey="class_desc" currentSort={recapSort} onSort={setRecapSort} />
-                  <SortHeader label="Hari Kerja" ascKey="work_asc" descKey="work_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
+                  <SortHeader label="Hari Efektif" ascKey="work_asc" descKey="work_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Hadir" ascKey="hadir_asc" descKey="hadir_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Terlambat" ascKey="terlambat_asc" descKey="terlambat_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Sakit" ascKey="sakit_asc" descKey="sakit_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Izin" ascKey="izin_asc" descKey="izin_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Alpa" ascKey="alpa_asc" descKey="alpa_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
-                  <SortHeader label="Libur (Sabtu/Minggu)" ascKey="libur_asc" descKey="libur_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
+                  <SortHeader label="Libur" ascKey="libur_asc" descKey="libur_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                   <SortHeader label="Kehadiran" ascKey="rate_asc" descKey="rate_desc" currentSort={recapSort} onSort={setRecapSort} className="text-center" />
                 </tr>
               </thead>
@@ -892,6 +1004,150 @@ export default function AttendancePage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Presensi Modal */}
+      {editModal.isOpen && editModal.row && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0" onClick={() => setEditModal(prev => ({ ...prev, isOpen: false }))} />
+          <div className="bg-white w-full max-w-lg border-[3px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] relative z-10 overflow-hidden">
+            <div className="px-6 py-4 bg-[#facc15] border-b-[2.5px] border-black flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Edit3 size={18} className="text-black" />
+                <div>
+                  <h3 className="text-lg font-black text-[#0d0d0d]">Edit Presensi Harian</h3>
+                  <p className="text-xs font-bold text-black/70">
+                    {editModal.row.student?.name ?? '-'} ({editModal.row.student?.class_name ?? '-'}) · {editModal.row.date_formatted}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                className="w-8 h-8 flex items-center justify-center rounded-md bg-white text-black border-2 border-black hover:bg-gray-100"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Jenis Presensi
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleEditTypeChange('in')}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      editModal.attendance_type === 'in'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleEditTypeChange('out')}
+                    className={`h-10 rounded-lg border-2 border-black text-xs font-black transition-all cursor-pointer ${
+                      editModal.attendance_type === 'out'
+                        ? 'bg-[#6d28d9] text-white shadow-[3px_3px_0_#000]'
+                        : 'bg-white text-[#0d0d0d] hover:bg-[#facc15]'
+                    }`}
+                  >
+                    Presensi Pulang
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Status Kehadiran
+                </label>
+                <select
+                  className="nb-input w-full h-11 cursor-pointer"
+                  value={editModal.status}
+                  onChange={(e) => setEditModal(prev => ({ ...prev, status: e.target.value }))}
+                  required
+                >
+                  {(editModal.attendance_type === 'in' ? EDIT_STATUS_OPTIONS_IN : EDIT_STATUS_OPTIONS_OUT).map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-purple-50 border-2 border-purple-800 space-y-1.5">
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block">
+                  {editModal.attendance_type === 'in'
+                    ? 'Waktu Masuk Sebenarnya (WIB)'
+                    : editModal.status === 'early_leave'
+                      ? 'Waktu Pulang Cepat Sebenarnya (WIB)'
+                      : 'Waktu Pulang Sebenarnya (WIB)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Clock size={16} className="text-[#6d28d9]" />
+                  <input
+                    type="time"
+                    className="nb-input h-10 w-44 bg-white"
+                    value={editModal.actual_time}
+                    onChange={(e) => setEditModal(prev => ({ ...prev, actual_time: e.target.value }))}
+                    required
+                  />
+                </div>
+                <p className="text-[11px] font-semibold text-purple-900">
+                  {editModal.attendance_type === 'in'
+                    ? 'Presensi masuk pada tanggal tersebut akan diperbarui dan notifikasi langsung dikirim ke WhatsApp orang tua.'
+                    : 'Jam presensi masuk tetap dipertahankan, presensi pulang diperbarui, dan notifikasi langsung dikirim ke WhatsApp orang tua.'}
+                </p>
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Nama Petugas
+                </label>
+                <input
+                  type="text"
+                  className="nb-input w-full h-11"
+                  placeholder="Contoh: Wali Kelas / Guru Piket / Admin"
+                  value={editModal.officer_name}
+                  onChange={(e) => setEditModal(prev => ({ ...prev, officer_name: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-black text-[#0d0d0d] uppercase tracking-wider block mb-1.5">
+                  Keterangan / Alasan
+                </label>
+                <textarea
+                  rows={2}
+                  className="nb-input w-full py-2.5"
+                  placeholder="Tuliskan alasan koreksi..."
+                  value={editModal.notes}
+                  onChange={(e) => setEditModal(prev => ({ ...prev, notes: e.target.value }))}
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditModal(prev => ({ ...prev, isOpen: false }))}
+                  className="nb-btn nb-btn-white nb-btn-sm"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={editModal.submitting}
+                  className="nb-btn nb-btn-primary nb-btn-sm"
+                >
+                  <CheckCircle2 size={14} /> {editModal.submitting ? 'Menyimpan...' : 'Simpan Koreksi'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

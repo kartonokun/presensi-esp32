@@ -673,7 +673,7 @@ class DashboardController extends Controller
 
         $recap = $this->computeRecapRange($request, $ref, $end);
 
-        $headers = ['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Kerja', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur (Sabtu/Minggu)', 'Kehadiran (%)'];
+        $headers = ['No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Efektif', 'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa', 'Libur', 'Kehadiran (%)'];
         $dataRows = [$headers];
         foreach ($recap['records'] as $i => $rec) {
             $dataRows[] = [
