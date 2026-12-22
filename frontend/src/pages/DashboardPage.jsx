@@ -130,10 +130,10 @@ export default function DashboardPage() {
           </div>
           <div>
             <div className="text-xs font-black uppercase tracking-wider text-amber-900">
-              Hari Libur — {stats.holiday_name || 'Tidak Ada KBM'}
+              Hari Libur — Tidak Ada Presensi Digital
             </div>
             <div className="text-xs font-semibold text-amber-800">
-              Tanggal hari ini tercatat sebagai hari libur pada Kalender Akademik, sehingga murid tidak dihitung Belum Presensi / Alpa.
+              Tanggal {formatDMY(selectedDate)} tercatat sebagai hari libur{stats.holiday_name ? ` (${stats.holiday_name})` : ''} pada Kalender Akademik, sehingga murid tidak dihitung Belum Presensi / Alpa.
             </div>
           </div>
         </div>

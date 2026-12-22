@@ -464,10 +464,10 @@ export default function ManualAttendancePage() {
           </div>
           <div>
             <div className="text-xs font-black uppercase tracking-wider text-amber-900">
-              Hari Libur — {holidayInfo.holiday_name || 'Tidak Ada KBM'}
+              Hari Libur — Tidak Ada Presensi Digital
             </div>
             <div className="text-xs font-semibold text-amber-800">
-              Tanggal {formatDMY(selectedDate)} tercatat sebagai hari libur. Status murid otomatis ditandai LIBUR (tidak dihitung Belum Presensi / Alpa).
+              Tanggal {formatDMY(selectedDate)} tercatat sebagai hari libur{holidayInfo.holiday_name ? ` (${holidayInfo.holiday_name})` : ''}. Status murid otomatis ditandai LIBUR (tidak dihitung Belum Presensi / Alpa).
             </div>
           </div>
         </div>
