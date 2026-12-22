@@ -61,7 +61,13 @@ class AiController extends Controller
             $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
             $today = Carbon::today($timezone);
             $calendarService = app(\App\Services\SchoolCalendarService::class);
-            $isTodayHoliday = $calendarService->isSchoolHoliday($today);
+            $dateDetails = $calendarService->getCalendarEvents($today);
+            $isTodayHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
+            $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
+            if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
+                $holidayNames = [$dateDetails['weekly_holiday_name']];
+            }
+            $holidayName = $isTodayHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
 
             // Compute per-student risk using consistent present statuses & deduplicated dates
             $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
@@ -101,6 +107,7 @@ class AiController extends Controller
                 'excused_sick_today' => $excusedSickToday,
                 'not_attended_today' => $notAttendedToday,
                 'is_today_holiday'   => $isTodayHoliday,
+                'holiday_name'       => $holidayName,
                 'attendance_rate'    => $avgRate,
                 'students_at_risk'   => $studentsAtRisk,
             ];

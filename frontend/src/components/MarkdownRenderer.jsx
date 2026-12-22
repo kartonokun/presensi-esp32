@@ -3,6 +3,8 @@ import React from 'react';
 function normalizeContent(text) {
   return text
     .replace(/\r\n/g, '\n')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/[*`]/g, '')
     .replace(/(?:Walikelas\s*\/\s*)?Kesiswaan\s*\/\s*BK/gi, 'Walikelas/Kesiswaan/BK')
     .replace(/\b(?:Murid\s*\/\s*Peserta\s*Didik|Peserta\s*Didik|Murid)\b/gi, 'Murid');
 }
@@ -16,7 +18,7 @@ function renderInline(text) {
 
   while ((match = regex.exec(text)) !== null) {
     if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index).replace(/\*/g, ''));
+      parts.push(text.slice(lastIndex, match.index).replace(/[*#]/g, ''));
     }
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
@@ -42,7 +44,7 @@ function renderInline(text) {
   }
 
   if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex).replace(/\*/g, ''));
+    parts.push(text.slice(lastIndex).replace(/[*#]/g, ''));
   }
 
   return parts;

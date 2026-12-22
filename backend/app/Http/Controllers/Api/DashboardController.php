@@ -15,8 +15,18 @@ class DashboardController extends Controller
     public static function computeTodayStats(): array
     {
         $timezone = Setting::get('timezone', 'Asia/Jakarta');
-        $dayStart = Carbon::today($timezone)->startOfDay();
-        $dayEnd   = Carbon::today($timezone)->endOfDay();
+        $todayCarbon = Carbon::today($timezone);
+        $dayStart = $todayCarbon->copy()->startOfDay();
+        $dayEnd   = $todayCarbon->copy()->endOfDay();
+
+        $calendarService = app(\App\Services\SchoolCalendarService::class);
+        $dateDetails = $calendarService->getCalendarEvents($todayCarbon);
+        $isHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
+        $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
+        if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
+            $holidayNames = [$dateDetails['weekly_holiday_name']];
+        }
+        $holidayName = $isHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
 
         $students = Student::orderBy('class_name')->get(['id', 'class_name']);
         $totalStudents = $students->count();
@@ -57,7 +67,9 @@ class DashboardController extends Controller
 
             $st = $statusByStudent[$student->id] ?? null;
             if ($st === null) {
-                $notAttendedToday++;
+                if (!$isHoliday) {
+                    $notAttendedToday++;
+                }
             } elseif (in_array($st, $presentStatuses, true)) {
                 $presentToday++;
                 $byClass[$cls]['present_today']++;
@@ -101,13 +113,15 @@ class DashboardController extends Controller
             'total_students'        => $totalStudents,
             'present_today'         => $presentToday,
             'late_today'            => $lateToday,
-            'not_attended_today'    => $notAttendedToday,
-            'not_checked_out_today' => $notCheckedOutToday,
+            'not_attended_today'    => $isHoliday ? 0 : $notAttendedToday,
+            'not_checked_out_today' => $isHoliday ? 0 : $notCheckedOutToday,
             'sick_today'            => $sickToday,
             'excused_today'         => $excusedToday,
             'absent_today'          => $absentToday,
             'excused_sick_today'    => $sickToday + $excusedToday,
             'attendance_rate'       => $attendanceRate,
+            'is_today_holiday'      => $isHoliday,
+            'holiday_name'          => $holidayName,
             'class_attendance'      => $classAttendance,
         ];
     }

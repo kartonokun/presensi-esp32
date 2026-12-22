@@ -32,13 +32,13 @@ class GeminiService
 
         $geminiResult = $this->tryGemini($prompt);
         if ($geminiResult !== null) {
-            return $geminiResult;
+            return $this->sanitizeOutput($geminiResult);
         }
 
         Log::info('Gemini failed, trying OpenRouter fallback');
         $openrouterResult = $this->tryOpenRouter($prompt);
         if ($openrouterResult !== null) {
-            return $openrouterResult;
+            return $this->sanitizeOutput($openrouterResult);
         }
 
         Log::error('Semua AI provider gagal');
@@ -53,10 +53,11 @@ class GeminiService
 
         $geminiResult = $this->tryGemini($prompt);
         if ($geminiResult !== null) {
-            return $geminiResult;
+            return $this->sanitizeOutput($geminiResult);
         }
 
-        return $this->tryOpenRouter($prompt);
+        $openrouterResult = $this->tryOpenRouter($prompt);
+        return $openrouterResult !== null ? $this->sanitizeOutput($openrouterResult) : null;
     }
 
     private function tryGemini(string $prompt): ?string
@@ -143,9 +144,23 @@ class GeminiService
         return null;
     }
 
+    private function sanitizeOutput(string $text): string
+    {
+        $text = preg_replace('/^#{1,6}\s*/m', '', $text);
+        $text = str_replace(['*', '`'], '', $text);
+        return trim((string) $text);
+    }
+
     private function buildPrompt(array $data): string
     {
+        $isHoliday = !empty($data['is_today_holiday']);
+        $holidayName = $data['holiday_name'] ?? 'Hari Libur Sekolah';
+        $holidayNote = $isHoliday
+            ? "Status Hari Ini: HARI LIBUR ({$holidayName}) — Tidak ada KBM hari ini. Angka 0 hadir hari ini adalah NORMAL dan BUKAN Alpa/ketidakhadiran.\n"
+            : "Status Hari Ini: HARI EFEKTIF SEKOLAH (KBM Aktif)\n";
+
         $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data AKTUAL hari ini (DILARANG mengarang angka di luar data ini):\n\n"
+            . $holidayNote
             . "Total Murid: " . ($data['total_students'] ?? 0) . "\n"
             . "Hadir Hari Ini: " . ($data['present_today'] ?? 0) . "\n"
             . "Terlambat Hari Ini: " . ($data['late_today'] ?? 0) . "\n"
@@ -162,6 +177,6 @@ class GeminiService
             }
         }
 
-        return $prompt . "\nBerikan rekomendasi dengan format Markdown yang bersih dan rapi. Gunakan istilah 'Walikelas/Kesiswaan/BK' dan 'Murid' (jangan gunakan 'Siswa/Peserta Didik'). Sebutkan nama murid secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
+        return $prompt . "\nPENTING: Tulis dengan teks polos yang rapi menggunakan angka (1., 2.) atau tanda strip (-). DILARANG menggunakan simbol '#', '*', '**', atau backtick dalam jawaban. Gunakan istilah 'Walikelas/Kesiswaan/BK' dan 'Murid' (jangan gunakan 'Siswa/Peserta Didik'). Sebutkan nama murid secara spesifik jika ada yang membutuhkan pemanggilan orang tua atau pembinaan wali kelas. Gunakan bahasa Indonesia.";
     }
 }

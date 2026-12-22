@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, ClipboardCheck, AlertTriangle, UserX, FileText, TrendingUp, RefreshCw, Stethoscope, Clock } from 'lucide-react';
+import { Users, ClipboardCheck, AlertTriangle, UserX, FileText, TrendingUp, RefreshCw, Stethoscope, Clock, Calendar } from 'lucide-react';
 import AttendanceChart from '../components/AttendanceChart';
 import LiveFeed from '../components/LiveFeed';
 import AiRecommendationCard from '../components/AiRecommendationCard';
@@ -82,6 +82,22 @@ export default function DashboardPage() {
           Refresh
         </button>
       </div>
+
+      {stats.is_today_holiday && (
+        <div className="nb-card p-4 bg-[#fef3c7] border-[2.5px] border-black flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#facc15] border-2 border-black flex items-center justify-center flex-shrink-0">
+            <Calendar size={18} className="text-black" />
+          </div>
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider text-amber-900">
+              Hari Libur — {stats.holiday_name || 'Tidak Ada KBM'}
+            </div>
+            <div className="text-xs font-semibold text-amber-800">
+              Tanggal hari ini tercatat sebagai hari libur pada Kalender Akademik, sehingga murid tidak dihitung Belum Presensi / Alpa.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 9 Main Stat Cards (3x3 Symmetrical Grid) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

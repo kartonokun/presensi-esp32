@@ -30,6 +30,15 @@ class ManualAttendanceController extends Controller
         $dayStart = Carbon::parse($date, $timezone)->startOfDay();
         $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
 
+        $calendarService = app(\App\Services\SchoolCalendarService::class);
+        $dateDetails = $calendarService->getCalendarEvents(Carbon::parse($date, $timezone));
+        $isHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
+        $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
+        if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
+            $holidayNames = [$dateDetails['weekly_holiday_name']];
+        }
+        $holidayName = $isHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
+
         // Dynamic summary across all students for the selected date
         $totalStudents = Student::count();
         $dayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
@@ -64,7 +73,9 @@ class ManualAttendanceController extends Controller
         foreach (Student::pluck('id') as $sid) {
             $st = $statusByStudent[$sid] ?? null;
             if ($st === null) {
-                $belumPresensiCount++;
+                if (!$isHoliday) {
+                    $belumPresensiCount++;
+                }
             } elseif (in_array($st, self::PRESENT_STATUSES, true)) {
                 $hadirCount++;
                 if ($st === 'late') {
@@ -80,7 +91,9 @@ class ManualAttendanceController extends Controller
             } elseif ($st === 'absent') {
                 $alpaCount++;
             } else {
-                $belumPresensiCount++;
+                if (!$isHoliday) {
+                    $belumPresensiCount++;
+                }
             }
         }
         $tidakHadirCount = $sakitCount + $izinCount + $alpaCount + $belumPresensiCount;
@@ -90,13 +103,13 @@ class ManualAttendanceController extends Controller
         $query = $this->buildStudentQuery($request);
         $students = $query->orderBy('class_name')->orderBy('name')->get();
 
-        $allRows = $students->map(function ($student) use ($inByStudent, $outByStudent, $timezone) {
+        $allRows = $students->map(function ($student) use ($inByStudent, $outByStudent, $timezone, $isHoliday) {
             $in = $inByStudent[$student->id] ?? null;
             $out = $outByStudent[$student->id] ?? null;
 
             $effectiveStatus = ($out && in_array($out->status, ['early_leave', 'policy_exempt'], true))
                 ? $out->status
-                : ($in->status ?? ($out->status ?? 'unrecorded'));
+                : ($in->status ?? ($out->status ?? ($isHoliday ? 'holiday' : 'unrecorded')));
 
             $source = $out?->source ?? $in?->source ?? null;
 
@@ -157,11 +170,13 @@ class ManualAttendanceController extends Controller
 
         return response()->json([
             'date'         => $date,
+            'is_holiday'   => $isHoliday,
+            'holiday_name' => $holidayName,
             'summary'      => [
                 'hadir'                 => $hadirCount,
                 'terlambat'             => $terlambatCount,
-                'belum_presensi'        => $belumPresensiCount,
-                'belum_presensi_pulang' => $belumPresensiPulangCount,
+                'belum_presensi'        => $isHoliday ? 0 : $belumPresensiCount,
+                'belum_presensi_pulang' => $isHoliday ? 0 : $belumPresensiPulangCount,
                 'sakit'                 => $sakitCount,
                 'izin'            => $izinCount,
                 'alpa'            => $alpaCount,
@@ -184,6 +199,15 @@ class ManualAttendanceController extends Controller
         $date = $request->input('date', Carbon::today($timezone)->format('Y-m-d'));
         $dayStart = Carbon::parse($date, $timezone)->startOfDay();
         $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
+
+        $calendarService = app(\App\Services\SchoolCalendarService::class);
+        $dateDetails = $calendarService->getCalendarEvents(Carbon::parse($date, $timezone));
+        $isHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
+        $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
+        if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
+            $holidayNames = [$dateDetails['weekly_holiday_name']];
+        }
+        $holidayName = $isHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
 
         $dayAttendances = Attendance::whereBetween('scanned_at', [$dayStart, $dayEnd])
             ->get(['student_id', 'type', 'status', 'source', 'scanned_at', 'actual_checkout_at', 'officer_name', 'notes']);
@@ -450,6 +474,15 @@ class ManualAttendanceController extends Controller
     ): AttendanceAuditLog {
         $dayStart = Carbon::parse($date, $timezone)->startOfDay();
         $dayEnd = Carbon::parse($date, $timezone)->endOfDay();
+
+        $calendarService = app(\App\Services\SchoolCalendarService::class);
+        $dateDetails = $calendarService->getCalendarEvents(Carbon::parse($date, $timezone));
+        $isHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
+        $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
+        if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
+            $holidayNames = [$dateDetails['weekly_holiday_name']];
+        }
+        $holidayName = $isHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
 
         $existingIn = Attendance::where('student_id', $student->id)
             ->whereBetween('scanned_at', [$dayStart, $dayEnd])

@@ -46,6 +46,7 @@ const STATUS_BADGE_MAP = {
   remote_learning: { label: 'PJJ', cls: 'bg-indigo-200 border-indigo-800 text-indigo-900' },
   policy_exempt:   { label: 'KEBIJAKAN SEKOLAH', cls: 'bg-teal-200 border-teal-800 text-teal-900' },
   absent:          { label: 'ALPA', cls: 'bg-rose-200 border-rose-800 text-rose-900' },
+  holiday:         { label: 'LIBUR', cls: 'bg-gray-200 border-gray-700 text-gray-800' },
   unrecorded:      { label: 'BELUM PRESENSI', cls: 'bg-rose-200 border-rose-800 text-rose-900' },
 };
 
@@ -101,6 +102,7 @@ export default function ManualAttendancePage() {
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
   const [recentLogs, setRecentLogs] = useState([]);
+  const [holidayInfo, setHolidayInfo] = useState({ is_holiday: false, holiday_name: null });
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 });
 
   // Popover in page header
@@ -197,6 +199,7 @@ export default function ManualAttendancePage() {
     })
       .then((res) => {
         setSummary(res.data.summary ?? { hadir: 0, tidak_hadir: 0, total_students: 0 });
+        setHolidayInfo({ is_holiday: Boolean(res.data.is_holiday), holiday_name: res.data.holiday_name || null });
         setRows(res.data.data ?? []);
         setClasses(res.data.classes ?? []);
         setRecentLogs(res.data.recent_logs ?? []);
@@ -452,6 +455,23 @@ export default function ManualAttendancePage() {
           </div>
         </div>
       </div>
+
+      {/* Banner Hari Libur */}
+      {holidayInfo.is_holiday && (
+        <div className="nb-card p-4 bg-[#fef3c7] border-[2.5px] border-black flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-[#facc15] border-2 border-black flex items-center justify-center flex-shrink-0">
+            <Calendar size={18} className="text-black" />
+          </div>
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider text-amber-900">
+              Hari Libur — {holidayInfo.holiday_name || 'Tidak Ada KBM'}
+            </div>
+            <div className="text-xs font-semibold text-amber-800">
+              Tanggal {formatDMY(selectedDate)} tercatat sebagai hari libur. Status murid otomatis ditandai LIBUR (tidak dihitung Belum Presensi / Alpa).
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 9 Ringkasan Presensi Harian (3x3 Simetris, sinkron dengan Dashboard) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

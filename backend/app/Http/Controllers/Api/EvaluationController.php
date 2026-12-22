@@ -418,6 +418,11 @@ class EvaluationController extends Controller
             ? "{$count} hari libur berhasil ditambahkan"
             : 'Hari libur berhasil ditambahkan';
 
+        \Illuminate\Support\Facades\Cache::forget('dashboard_stats_overall');
+        \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
+        \Illuminate\Support\Facades\Cache::increment('attendance_cache_version');
+        \App\Models\AiRecommendation::query()->delete();
+
         return response()->json([
             'message'  => $msg,
             'holiday'  => $created[0] ?? null,
@@ -433,6 +438,11 @@ class EvaluationController extends Controller
         }
 
         $holiday->delete();
+        \Illuminate\Support\Facades\Cache::forget('dashboard_stats_overall');
+        \Illuminate\Support\Facades\Cache::forget('ai_recommendation_data');
+        \Illuminate\Support\Facades\Cache::increment('attendance_cache_version');
+        \App\Models\AiRecommendation::query()->delete();
+
         return response()->json(['message' => 'Hari libur berhasil dihapus']);
     }
 
