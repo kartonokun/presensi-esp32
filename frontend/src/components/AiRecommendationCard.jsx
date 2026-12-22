@@ -3,28 +3,31 @@ import { RefreshCw, Sparkles } from 'lucide-react';
 import api from '../lib/api';
 import MarkdownRenderer from './MarkdownRenderer';
 
-export default function AiRecommendationCard() {
+export default function AiRecommendationCard({ selectedDate }) {
   const [recommendation, setRecommendation] = useState(null);
   const [aiDisabled, setAiDisabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  const fetchRecommendation = async () => {
+  const fetchRecommendation = async (force = false) => {
     setLoading(true);
     try {
-      const res = await api.get('/ai/recommendation');
+      const params = {};
+      if (selectedDate) params.date = selectedDate;
+      if (force) params.force = 1;
+      const res = await api.get('/ai/recommendation', { params });
       setAiDisabled(res.data.status === 'disabled');
       setRecommendation(res.data.recommendation);
-      setLastUpdated(new Date());
+      setLastUpdated(res.data.generated_at ? new Date(res.data.generated_at) : new Date());
     } catch (err) {
       setAiDisabled(false);
-      setRecommendation('Gagal memuat rekomendasi AI. Pastikan GEMINI_API_KEY sudah dikonfigurasi di file .env.');
+      setRecommendation('Gagal memuat rekomendasi AI. Pastikan GEMINI_API_KEY sudah dikonfigurasi di Pengaturan > Kunci API.');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchRecommendation(); }, []);
+  useEffect(() => { fetchRecommendation(false); }, [selectedDate]);
 
   return (
     <div className="nb-card p-7 !bg-[#6d28d9] text-white border-[2.5px] border-black shadow-[6px_6px_0_#0d0d0d]">
@@ -44,7 +47,7 @@ export default function AiRecommendationCard() {
             </div>
           </div>
         </div>
-        <button className="nb-btn nb-btn-white py-2.5 px-4 text-xs" onClick={fetchRecommendation} disabled={loading}>
+        <button className="nb-btn nb-btn-white py-2.5 px-4 text-xs" onClick={() => fetchRecommendation(true)} disabled={loading}>
           <RefreshCw size={14} className={loading ? 'animate-spin-slow' : ''} />
           {loading ? 'Memuat...' : 'Refresh'}
         </button>

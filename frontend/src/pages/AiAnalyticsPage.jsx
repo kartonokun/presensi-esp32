@@ -1,8 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { Brain, RefreshCw, Sparkles, TrendingDown, UserX, AlertTriangle } from 'lucide-react';
+import { Brain, RefreshCw, Sparkles, TrendingDown, UserX, AlertTriangle, Calendar } from 'lucide-react';
 import Skeleton from '../components/Skeleton';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import api from '../lib/api';
+
+const todayYMD = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const formatDMY = (ymd) => {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}/.test(ymd)) return ymd || '-';
+  const [y, m, d] = ymd.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+};
 
 function InsightCard({ icon: Icon, bgClass, label, value, subtext }) {
   return (
@@ -20,20 +34,23 @@ function InsightCard({ icon: Icon, bgClass, label, value, subtext }) {
 }
 
 export default function AiAnalyticsPage() {
+  const [selectedDate, setSelectedDate] = useState(todayYMD);
   const [recommendation, setRecommendation] = useState('');
   const [insights, setInsights] = useState({});
   const [aiDisabled, setAiDisabled] = useState(false);
   const [loading, setLoading]   = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  const fetchRecommendation = async () => {
+  const fetchRecommendation = async (force = false, targetDate = selectedDate) => {
     setLoading(true);
     try {
-      const res = await api.get('/ai/recommendation?detailed=true');
+      const params = { detailed: true, date: targetDate };
+      if (force) params.force = 1;
+      const res = await api.get('/ai/recommendation', { params });
       setAiDisabled(res.data.status === 'disabled');
       setRecommendation(res.data.recommendation);
       setInsights(res.data.insights ?? {});
-      setLastUpdated(new Date());
+      setLastUpdated(res.data.generated_at ? new Date(res.data.generated_at) : new Date());
     } catch {
       setAiDisabled(false);
       setRecommendation('Gagal memuat analisis. Silakan periksa atau isi kembali Kunci API Gemini Anda di menu Pengaturan > Kunci API.');
@@ -42,7 +59,7 @@ export default function AiAnalyticsPage() {
     }
   };
 
-  useEffect(() => { fetchRecommendation(); }, []);
+  useEffect(() => { fetchRecommendation(false, selectedDate); }, [selectedDate]);
 
   const insightCards = [
     { icon: TrendingDown, bgClass: 'bg-[#f43f5e] text-white', label: 'Kehadiran Rendah', key: 'low_attendance', subtext: 'Murid terdeteksi' },
@@ -64,14 +81,37 @@ export default function AiAnalyticsPage() {
               <p className="text-xs font-bold text-violet-200 mt-1">
                 {aiDisabled
                   ? 'Analisis AI sedang dinonaktifkan · Aktifkan di menu Pengaturan > Umum'
-                  : `Powered by Gemini AI · ${lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Belum diperbarui'}`}
+                  : `Powered by Gemini AI · Tanggal ${formatDMY(selectedDate)} · ${lastUpdated ? `Diperbarui ${lastUpdated.toLocaleTimeString('id-ID')}` : 'Belum diperbarui'}`}
               </p>
             </div>
           </div>
-          <button className="nb-btn nb-btn-yellow py-3 px-6 text-sm" onClick={fetchRecommendation} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'animate-spin-slow' : ''} />
-            {loading ? 'Menganalisis...' : 'Perbarui Analisis'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 bg-white text-[#0d0d0d] border-[2.5px] border-black rounded-lg px-3 h-10 shadow-[3px_3px_0_#0d0d0d]">
+              <Calendar size={15} className="text-[#6d28d9] flex-shrink-0" />
+              <span className="text-[11px] font-black uppercase text-gray-500 hidden sm:inline">Pilih Tanggal:</span>
+              <input
+                type="date"
+                value={selectedDate}
+                max={todayYMD()}
+                onChange={(e) => setSelectedDate(e.target.value || todayYMD())}
+                className="text-xs font-extrabold text-[#0d0d0d] bg-transparent focus:outline-none cursor-pointer"
+                aria-label="Pilih Tanggal Riwayat Analitik AI"
+              />
+            </div>
+            {selectedDate !== todayYMD() && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(todayYMD())}
+                className="nb-btn nb-btn-white py-2 px-3 text-xs h-10"
+              >
+                Hari Ini
+              </button>
+            )}
+            <button className="nb-btn nb-btn-yellow py-2.5 px-5 text-sm h-10" onClick={() => fetchRecommendation(true, selectedDate)} disabled={loading}>
+              <RefreshCw size={15} className={loading ? 'animate-spin-slow' : ''} />
+              {loading ? 'Menganalisis...' : 'Perbarui Analisis'}
+            </button>
+          </div>
         </div>
       </div>
 

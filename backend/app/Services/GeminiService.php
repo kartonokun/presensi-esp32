@@ -159,7 +159,9 @@ class GeminiService
             ? "Status Hari Ini: HARI LIBUR ({$holidayName}) — Tidak ada KBM hari ini. Angka 0 hadir hari ini adalah NORMAL dan BUKAN Alpa/ketidakhadiran.\n"
             : "Status Hari Ini: HARI EFEKTIF SEKOLAH (KBM Aktif)\n";
 
-        $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data AKTUAL hari ini (DILARANG mengarang angka di luar data ini):\n\n"
+        $dateLabel = $data['date'] ?? date('Y-m-d');
+        $prompt = "Anda adalah asisten AI khusus Walikelas/Kesiswaan/BK di sekolah. Berikan analisis kehadiran dan rekomendasi singkat, padat, dan actionable untuk guru/wali kelas berdasarkan data AKTUAL pada tanggal {$dateLabel} (DILARANG mengarang angka di luar data ini):\n\n"
+            . "Tanggal Analisis: {$dateLabel}\n"
             . $holidayNote
             . "Total Murid: " . ($data['total_students'] ?? 0) . "\n"
             . "Hadir Hari Ini: " . ($data['present_today'] ?? 0) . "\n"

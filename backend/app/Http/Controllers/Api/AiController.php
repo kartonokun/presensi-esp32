@@ -29,28 +29,44 @@ class AiController extends Controller
             ]);
         }
 
-        // Try to get cached valid recommendation created in the last 15 minutes
-        $latest = AiRecommendation::where('recommendation', 'not like', '⚠️%')
-            ->orderBy('generated_at', 'desc')
-            ->first();
+        $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
+        $todayStr = Carbon::today($timezone)->format('Y-m-d');
+        $selectedDate = $request->input('date') ?: $todayStr;
+        $force = $request->boolean('force') || $request->has('force');
 
-        if ($latest && $latest->generated_at->diffInMinutes(Carbon::now()) < 15 && !$request->has('force')) {
-            return response()->json([
-                'status'         => 'success',
-                'recommendation' => $latest->recommendation,
-                'insights'       => $latest->raw_data['insights'] ?? [],
-                'cached'         => true,
-            ]);
+        if (!$force) {
+            $recentList = AiRecommendation::where('recommendation', 'not like', '⚠️%')
+                ->orderBy('generated_at', 'desc')
+                ->take(30)
+                ->get();
+
+            $matched = $recentList->first(function ($item) use ($selectedDate, $timezone) {
+                $itemDate = $item->raw_data['date'] ?? $item->generated_at->timezone($timezone)->format('Y-m-d');
+                return $itemDate === $selectedDate;
+            });
+
+            if ($matched && ($selectedDate !== $todayStr || $matched->generated_at->diffInMinutes(Carbon::now()) < 15)) {
+                return response()->json([
+                    'status'         => 'success',
+                    'date'           => $selectedDate,
+                    'recommendation' => $matched->recommendation,
+                    'insights'       => $matched->raw_data['insights'] ?? [],
+                    'generated_at'   => $matched->generated_at?->toIso8601String(),
+                    'cached'         => true,
+                ]);
+            }
         }
 
-        if ($request->has('force')) {
+        if ($force) {
+            cache()->forget('ai_recommendation_data_' . $selectedDate);
             cache()->forget('ai_recommendation_data');
             cache()->forget('dashboard_stats_overall');
+            cache()->forget('dashboard_stats_date_' . $selectedDate);
         }
 
         // Run AI analysis with 60s cache to prevent rapid refresh bombardment
-        return response()->json(cache()->remember('ai_recommendation_data', 60, function () use ($request) {
-            $todayStats = DashboardController::computeTodayStats();
+        return response()->json(cache()->remember('ai_recommendation_data_' . $selectedDate, 60, function () use ($selectedDate, $timezone) {
+            $todayStats = DashboardController::computeTodayStats($selectedDate);
             $totalStudents = $todayStats['total_students'];
             $presentToday = $todayStats['present_today'];
             $lateToday = $todayStats['late_today'];
@@ -58,10 +74,10 @@ class AiController extends Controller
             $notAttendedToday = $todayStats['not_attended_today'];
             $avgRate = $todayStats['attendance_rate'];
 
-            $timezone = \App\Models\Setting::get('timezone', 'Asia/Jakarta');
-            $today = Carbon::today($timezone);
+            $targetDate = Carbon::parse($selectedDate, $timezone);
+            $targetEnd = $targetDate->copy()->endOfDay();
             $calendarService = app(\App\Services\SchoolCalendarService::class);
-            $dateDetails = $calendarService->getCalendarEvents($today);
+            $dateDetails = $calendarService->getCalendarEvents($targetDate);
             $isTodayHoliday = (bool) ($dateDetails['is_holiday'] ?? false);
             $holidayNames = collect($dateDetails['special_holidays'] ?? [])->pluck('name')->filter()->values()->all();
             if (empty($holidayNames) && !empty($dateDetails['weekly_holiday_name'])) {
@@ -69,7 +85,7 @@ class AiController extends Controller
             }
             $holidayName = $isTodayHoliday ? (implode(', ', $holidayNames) ?: 'Hari Libur') : null;
 
-            // Compute per-student risk using consistent present statuses & deduplicated dates
+            // Compute per-student risk using consistent present statuses & deduplicated dates up to selectedDate
             $presentStatuses = ['present', 'late', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'];
             $students = Student::limit(100)->get(['id', 'name', 'class_name']);
             $studentsAtRisk = [];
@@ -77,6 +93,7 @@ class AiController extends Controller
             foreach ($students as $student) {
                 $atts = Attendance::where('student_id', $student->id)
                     ->where('type', 'in')
+                    ->where('scanned_at', '<=', $targetEnd)
                     ->get(['status', 'scanned_at']);
 
                 $byDate = [];
@@ -101,6 +118,7 @@ class AiController extends Controller
             }
 
             $payload = [
+                'date'               => $selectedDate,
                 'total_students'     => $totalStudents,
                 'present_today'      => $presentToday,
                 'late_today'         => $lateToday,
@@ -120,6 +138,7 @@ class AiController extends Controller
                     'category'       => 'attendance_analysis',
                     'recommendation' => $recommendation,
                     'raw_data'       => [
+                        'date'     => $selectedDate,
                         'payload'  => $payload,
                         'insights' => [
                             'low_attendance'  => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 81)),
@@ -133,12 +152,14 @@ class AiController extends Controller
 
             return [
                 'status'         => 'success',
+                'date'           => $selectedDate,
                 'recommendation' => $recommendation,
                 'insights' => [
                     'low_attendance' => count(array_filter($studentsAtRisk, fn($s) => $s['attendance_rate'] < 81)),
                     'frequently_late' => count(array_filter($studentsAtRisk, fn($s) => $s['late_count'] > 2)),
                     'needs_attention' => count($studentsAtRisk),
                 ],
+                'generated_at' => Carbon::now()->toIso8601String(),
                 'cached' => false
             ];
         }));

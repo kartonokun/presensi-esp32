@@ -21,7 +21,22 @@ function StatCard({ label, value, subtext, icon: Icon, bgColor, iconBg }) {
   );
 }
 
+const todayYMD = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const formatDMY = (ymd) => {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}/.test(ymd)) return ymd || '-';
+  const [y, m, d] = ymd.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+};
+
 export default function DashboardPage() {
+  const [selectedDate, setSelectedDate] = useState(todayYMD);
   const [stats, setStats] = useState({
     total_students: 0,
     present_today: 0,
@@ -38,11 +53,11 @@ export default function DashboardPage() {
   const [recentFeed, setRecentFeed] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
 
-  const fetchDashboard = () => {
+  const fetchDashboard = (targetDate = selectedDate) => {
     setLoadingStats(true);
     Promise.all([
-      api.get('/dashboard/stats').catch(() => ({ data: {} })),
-      api.get('/attendance/today').catch(() => ({ data: [] })),
+      api.get('/dashboard/stats', { params: { date: targetDate } }).catch(() => ({ data: {} })),
+      api.get('/attendance/today', { params: { date: targetDate } }).catch(() => ({ data: [] })),
     ]).then(([statsRes, feedRes]) => {
       setStats(statsRes.data || {});
       const feedData = Array.isArray(feedRes.data) ? feedRes.data : (feedRes.data?.data ?? []);
@@ -51,8 +66,8 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
+    fetchDashboard(selectedDate);
+  }, [selectedDate]);
 
   const statCards = [
     { label: 'Total Murid', value: stats.total_students ?? 0, subtext: 'Murid aktif terdaftar', icon: Users, bgColor: 'bg-[#6d28d9] text-white', iconBg: 'bg-white/20 text-white' },
@@ -69,18 +84,43 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Page Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">Ringkasan Hari Ini</h2>
+          <h2 className="text-2xl font-black text-[#0d0d0d] tracking-tight">
+            {selectedDate === todayYMD() ? 'Ringkasan Hari Ini' : `Ringkasan Tanggal ${formatDMY(selectedDate)}`}
+          </h2>
         </div>
-        <button
-          onClick={fetchDashboard}
-          className="nb-btn nb-btn-white py-2.5 px-4 text-xs"
-          disabled={loadingStats}
-        >
-          <RefreshCw size={14} className={loadingStats ? 'animate-spin-slow' : ''} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 bg-white border-[2.5px] border-black rounded-lg px-3 h-10 shadow-[3px_3px_0_#0d0d0d]">
+            <Calendar size={15} className="text-[#6d28d9] flex-shrink-0" />
+            <span className="text-[11px] font-black uppercase text-gray-500 hidden sm:inline">Pilih Tanggal:</span>
+            <input
+              type="date"
+              value={selectedDate}
+              max={todayYMD()}
+              onChange={(e) => setSelectedDate(e.target.value || todayYMD())}
+              className="text-xs font-extrabold text-[#0d0d0d] bg-transparent focus:outline-none cursor-pointer"
+              aria-label="Pilih Tanggal Dashboard"
+            />
+          </div>
+          {selectedDate !== todayYMD() && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayYMD())}
+              className="nb-btn nb-btn-yellow py-2 px-3 text-xs h-10"
+            >
+              Hari Ini
+            </button>
+          )}
+          <button
+            onClick={() => fetchDashboard(selectedDate)}
+            className="nb-btn nb-btn-white py-2.5 px-4 text-xs h-10"
+            disabled={loadingStats}
+          >
+            <RefreshCw size={14} className={loadingStats ? 'animate-spin-slow' : ''} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {stats.is_today_holiday && (
@@ -108,7 +148,7 @@ export default function DashboardPage() {
       </div>
 
       {/* AI Recommendation */}
-      <AiRecommendationCard />
+      <AiRecommendationCard selectedDate={selectedDate} />
 
       {/* Chart + Feed Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">

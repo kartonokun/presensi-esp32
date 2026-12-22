@@ -12,10 +12,10 @@ use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
-    public static function computeTodayStats(): array
+    public static function computeTodayStats(?string $date = null): array
     {
         $timezone = Setting::get('timezone', 'Asia/Jakarta');
-        $todayCarbon = Carbon::today($timezone);
+        $todayCarbon = $date ? Carbon::parse($date, $timezone)->startOfDay() : Carbon::today($timezone);
         $dayStart = $todayCarbon->copy()->startOfDay();
         $dayEnd   = $todayCarbon->copy()->endOfDay();
 
@@ -110,6 +110,7 @@ class DashboardController extends Controller
         usort($classAttendance, fn ($a, $b) => $b['attendance_rate'] <=> $a['attendance_rate'] ?: strcmp($a['class_name'], $b['class_name']));
 
         return [
+            'date'                  => $todayCarbon->format('Y-m-d'),
             'total_students'        => $totalStudents,
             'present_today'         => $presentToday,
             'late_today'            => $lateToday,
@@ -126,23 +127,35 @@ class DashboardController extends Controller
         ];
     }
 
-    public function stats()
+    public function stats(Request $request)
     {
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $todayStr = Carbon::today($timezone)->format('Y-m-d');
+        $date = $request->input('date');
+
+        if ($date && $date !== $todayStr) {
+            return response()->json(cache()->remember("dashboard_stats_date_{$date}", 60, fn () => self::computeTodayStats($date)));
+        }
+
         app(\App\Services\AutoAbsentService::class)->processTodayAbsent();
 
         return response()->json(cache()->remember('dashboard_stats_overall', 60, fn () => self::computeTodayStats()));
     }
 
-    public function today()
+    public function today(Request $request)
     {
-        $today = Carbon::today();
-        
+        $timezone = Setting::get('timezone', 'Asia/Jakarta');
+        $dateStr = $request->input('date') ?: Carbon::today($timezone)->format('Y-m-d');
+        $targetDate = Carbon::parse($dateStr, $timezone);
+        $dayStart = $targetDate->copy()->startOfDay();
+        $dayEnd = $targetDate->copy()->endOfDay();
+
         // Cache for 5 seconds to prevent polling hammering
-        $cacheKey = 'attendance_today_' . $today->format('Y-m-d');
-        
-        return response()->json(cache()->remember($cacheKey, 5, function () use ($today) {
+        $cacheKey = 'attendance_today_' . $targetDate->format('Y-m-d');
+
+        return response()->json(cache()->remember($cacheKey, 5, function () use ($dayStart, $dayEnd) {
             return Attendance::with(['student', 'device'])
-                ->whereDate('scanned_at', $today)
+                ->whereBetween('scanned_at', [$dayStart, $dayEnd])
                 ->orderBy('scanned_at', 'desc')
                 ->take(50)
                 ->get();
