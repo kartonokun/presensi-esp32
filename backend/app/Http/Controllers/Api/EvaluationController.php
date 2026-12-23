@@ -171,7 +171,7 @@ class EvaluationController extends Controller
         $headers = [
             'No', 'Nama Murid', 'NISN', 'Kelas', 'Hari Kerja Efektif',
             'Hadir', 'Terlambat', 'Sakit', 'Izin', 'Alpa',
-            'PJJ', 'Pulang Cepat', 'Persentase (%)',
+            'Pulang Cepat', 'Persentase (%)',
             'Kategori', 'Rekomendasi Tindakan',
         ];
         $rows = [$headers];
@@ -187,7 +187,6 @@ class EvaluationController extends Controller
                 $r['sakit'],
                 $r['izin'],
                 $r['alpa'],
-                $r['pjj'],
                 $r['pulang_cepat'],
                 $r['attendance_rate'],
                 $r['category'],

@@ -589,7 +589,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                   setFilters((f) => ({ ...f, category: val, page: 1 }));
                   fetchEvaluation({ category: val, page: 1 });
                 }}
-                className="nb-input !w-auto !h-9 !text-xs font-bold"
+                className="nb-input !w-auto !h-10 !py-1.5 !px-3 !text-xs font-bold leading-normal"
               >
                 <option value="all">Semua Kategori</option>
                 <option value="Sangat Baik">Sangat Baik (90–100%)</option>
@@ -605,7 +605,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                   setFilters((f) => ({ ...f, sort: val, page: 1 }));
                   fetchEvaluation({ sort: val, page: 1 });
                 }}
-                className="nb-input !w-auto !h-9 !text-xs font-bold"
+                className="nb-input !w-auto !h-10 !py-1.5 !px-3 !text-xs font-bold leading-normal"
               >
                 <option value="rate_desc">Persentase Tertinggi</option>
                 <option value="rate_asc">Persentase Terendah</option>
@@ -632,7 +632,6 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                   <th className="p-3 text-center">Sakit</th>
                   <th className="p-3 text-center">Izin</th>
                   <th className="p-3 text-center">Alpa</th>
-                  <th className="p-3 text-center">PJJ</th>
                   <th className="p-3 text-center">Pulang Cepat</th>
                   <th className="p-3 text-center">Persentase</th>
                   <th className="p-3">Kategori</th>
@@ -642,13 +641,13 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
               <tbody className="divide-y divide-black/10">
                 {loading ? (
                   <tr>
-                    <td colSpan={15} className="p-10 text-center font-bold text-gray-500">
+                    <td colSpan={14} className="p-10 text-center font-bold text-gray-500">
                       <Loader2 className="animate-spin inline mr-2" size={16} /> Menghitung evaluasi kehadiran...
                     </td>
                   </tr>
                 ) : records.length === 0 ? (
                   <tr>
-                    <td colSpan={15} className="p-10 text-center font-bold text-gray-400">
+                    <td colSpan={14} className="p-10 text-center font-bold text-gray-400">
                       Tidak ada data murid sesuai filter.
                     </td>
                   </tr>
@@ -666,7 +665,6 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                     <td className="p-3 text-center font-bold">{r.sakit}</td>
                     <td className="p-3 text-center font-bold">{r.izin}</td>
                     <td className="p-3 text-center font-bold text-rose-700">{r.alpa}</td>
-                    <td className="p-3 text-center font-bold">{r.pjj}</td>
                     <td className="p-3 text-center font-bold">{r.pulang_cepat}</td>
                     <td className="p-3 text-center font-black text-[#6d28d9]">{r.attendance_rate}%</td>
                     <td className="p-3 whitespace-nowrap">

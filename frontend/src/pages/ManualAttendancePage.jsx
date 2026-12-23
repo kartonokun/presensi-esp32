@@ -27,13 +27,11 @@ const MASS_STATUS_OPTIONS_IN = [
   { value: 'excused', label: 'Izin' },
   { value: 'absent', label: 'Alpa' },
   { value: 'late', label: 'Terlambat' },
-  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
 ];
 
 const MASS_STATUS_OPTIONS_OUT = [
   { value: 'present', label: 'Hadir' },
   { value: 'early_leave', label: 'Pulang Cepat' },
-  { value: 'remote_learning', label: 'Pembelajaran Jarak Jauh (PJJ)' },
 ];
 
 const STATUS_BADGE_MAP = {
