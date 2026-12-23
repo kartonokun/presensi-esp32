@@ -352,7 +352,7 @@ class AttendanceEvaluationService
         }
 
         // Sorting
-        $sort = $params['sort'] ?? 'rate_desc';
+        $sort = $params['sort'] ?? 'name_asc';
         usort($records, function ($a, $b) use ($sort) {
             return match ($sort) {
                 'rate_asc'  => $a['attendance_rate'] <=> $b['attendance_rate'],

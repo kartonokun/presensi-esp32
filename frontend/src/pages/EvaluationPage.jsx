@@ -61,7 +61,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
     class_name: 'all',
     category: 'all',
     search: '',
-    sort: 'rate_desc',
+    sort: 'name_asc',
     page: 1,
   });
 
@@ -92,7 +92,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
       search: f.search,
       sort: f.sort,
       page: f.page,
-      per_page: 25,
+      per_page: 100,
     };
   }, [filters, periodType]);
 
@@ -683,7 +683,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                 ) : records.map((r, idx) => (
                   <tr key={r.student_id} className="hover:bg-gray-50">
                     <td className="px-1.5 py-2 text-center font-bold text-gray-500">
-                      {((evalData?.current_page || 1) - 1) * (evalData?.per_page || 25) + idx + 1}
+                      {((evalData?.current_page || 1) - 1) * (evalData?.per_page || 100) + idx + 1}
                     </td>
                     <td className="px-2 py-2 font-black text-[#0d0d0d] max-w-[140px] leading-tight">{r.name}</td>
                     <td className="px-1.5 py-2 font-mono text-[10px] text-gray-600 whitespace-nowrap">{r.nisn || '-'}</td>
