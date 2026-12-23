@@ -47,8 +47,31 @@ class AttendanceEvaluationService
                 'pjj_rule'         => Setting::get('eval_pjj_rule', 'count_as_present'),
                 'active_days'      => Setting::get('eval_active_days', 'mon_fri'),
             ],
-            'quarters' => $quarters,
+            'quarters'       => $quarters,
+            'academic_years' => $this->getAcademicYears(),
         ];
+    }
+
+    public function getAcademicYears(): array
+    {
+        $cur = $this->currentAcademicYear();
+        [$curStart] = explode('/', $cur);
+        $curStartInt = (int) $curStart;
+        $defaults = [
+            ($curStartInt - 1) . '/' . $curStartInt,
+            $cur,
+            ($curStartInt + 1) . '/' . ($curStartInt + 2),
+        ];
+
+        $savedRaw = Setting::get('eval_academic_years');
+        $saved = $savedRaw ? json_decode($savedRaw, true) : [];
+        if (!is_array($saved)) {
+            $saved = [];
+        }
+
+        $merged = array_values(array_unique(array_merge($defaults, array_filter($saved, fn ($y) => is_string($y) && preg_match('/^\d{4}\/\d{4}$/', $y)))));
+        sort($merged);
+        return $merged;
     }
 
     public function currentAcademicYear(): string

@@ -364,6 +364,36 @@ class EvaluationController extends Controller
         ]);
     }
 
+    public function addAcademicYear(Request $request)
+    {
+        if (!$request->user()->isAdmin()) {
+            return response()->json(['message' => 'Hanya Administrator yang dapat menambah tahun ajaran.'], 403);
+        }
+
+        $validated = $request->validate([
+            'academic_year' => ['required', 'string', 'regex:/^\d{4}\/\d{4}$/'],
+        ]);
+
+        [$y1, $y2] = array_map('intval', explode('/', $validated['academic_year']));
+        if ($y2 !== $y1 + 1) {
+            return response()->json(['message' => 'Format tahun ajaran harus berurutan, contoh: 2027/2028.'], 422);
+        }
+
+        $years = $this->evalService->getAcademicYears();
+        if (!in_array($validated['academic_year'], $years, true)) {
+            $years[] = $validated['academic_year'];
+            sort($years);
+            Setting::set('eval_academic_years', json_encode(array_values($years)));
+            Cache::forget('app.settings');
+        }
+
+        return response()->json([
+            'message'        => "Tahun ajaran {$validated['academic_year']} berhasil ditambahkan",
+            'academic_year'  => $validated['academic_year'],
+            'academic_years' => $years,
+        ], 201);
+    }
+
     public function holidays(Request $request)
     {
         $query = Holiday::orderBy('date');

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Search, Printer, Download, FileSpreadsheet, Settings2, Brain, Eye, ClipboardEdit,
-  TrendingDown, Award, AlertTriangle, Loader2, ChevronLeft, ChevronRight, RefreshCw, History, Users
+  TrendingDown, Award, AlertTriangle, Loader2, ChevronLeft, ChevronRight, RefreshCw, History, Users, Plus, X
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
@@ -50,7 +50,7 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
 
   const defaultAy = getDefaultAcademicYear();
   const ayStart = parseInt(defaultAy.split('/')[0], 10);
-  const academicYears = [`${ayStart - 1}/${ayStart}`, defaultAy, `${ayStart + 1}/${ayStart + 2}`];
+  const defaultAcademicYears = [`${ayStart - 1}/${ayStart}`, defaultAy, `${ayStart + 1}/${ayStart + 2}`];
 
   const [filters, setFilters] = useState({
     academic_year: defaultAy,
@@ -75,7 +75,8 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
   const [detailStudentId, setDetailStudentId] = useState(null);
   const [followUpStudent, setFollowUpStudent] = useState(null);
   const [configOpen, setConfigOpen] = useState(false);
-  const [exportScope, setExportScope] = useState('current'); // 'current' | 'all_school'
+  const [customAcademicYears, setCustomAcademicYears] = useState([]);
+  const [addYearModal, setAddYearModal] = useState({ open: false, value: `${ayStart + 2}/${ayStart + 3}`, saving: false });
 
   const buildParams = useCallback((overrides = {}) => {
     const f = { ...filters, ...overrides };
@@ -154,17 +155,12 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
 
   const handlePdfAction = async (mode) => {
     try {
-      const overrides = exportScope === 'all_school'
-        ? { grade: 'all', class_name: 'all', category: 'all', search: '' }
-        : {};
-      const res = await api.get('/evaluations/export', { params: { ...buildParams(overrides), format: 'json' } });
-      const scopeLabel = exportScope === 'all_school'
-        ? 'Seluruh Sekolah'
-        : filters.class_name !== 'all'
-          ? `Kelas ${filters.class_name}`
-          : filters.grade !== 'all'
-            ? `Tingkat ${filters.grade}`
-            : 'Seluruh Sekolah (Sesuai Filter)';
+      const res = await api.get('/evaluations/export', { params: { ...buildParams(), format: 'json' } });
+      const scopeLabel = filters.class_name !== 'all'
+        ? `Kelas ${filters.class_name}`
+        : filters.grade !== 'all'
+          ? `Tingkat ${filters.grade}`
+          : 'Seluruh Sekolah (Sesuai Filter)';
       exportEvaluationPdf({ evalData: res.data, scopeLabel, mode });
     } catch {
       addToast({ type: 'error', title: 'Ekspor Gagal', message: 'Tidak dapat menyiapkan laporan PDF' });
@@ -173,11 +169,8 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
 
   const handleExcelExport = async () => {
     try {
-      const overrides = exportScope === 'all_school'
-        ? { grade: 'all', class_name: 'all', category: 'all', search: '' }
-        : {};
       const res = await api.get('/evaluations/export', {
-        params: { ...buildParams(overrides), format: 'xlsx' },
+        params: { ...buildParams(), format: 'xlsx' },
         responseType: 'blob',
       });
       const url = window.URL.createObjectURL(new Blob([res.data]));
@@ -211,6 +204,34 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
   const charts = evalData?.charts || {};
   const highlights = evalData?.highlights || {};
   const records = evalData?.data || [];
+  const academicYears = Array.from(new Set([
+    ...defaultAcademicYears,
+    ...(evalData?.config?.academic_years || []),
+    ...customAcademicYears,
+  ])).sort();
+
+  const handleAddAcademicYear = async (e) => {
+    e.preventDefault();
+    const val = addYearModal.value.trim();
+    if (!/^\d{4}\/\d{4}$/.test(val)) {
+      addToast({ type: 'error', title: 'Format Salah', message: 'Gunakan format YYYY/YYYY, contoh: 2027/2028' });
+      return;
+    }
+    setAddYearModal((m) => ({ ...m, saving: true }));
+    try {
+      const res = await api.post('/evaluations/academic-years', { academic_year: val });
+      const updatedYears = res.data?.academic_years || [val];
+      setCustomAcademicYears(updatedYears);
+      setFilters((f) => ({ ...f, academic_year: val, page: 1 }));
+      setAddYearModal({ open: false, value: '', saving: false });
+      addToast({ type: 'success', title: 'Berhasil', message: res.data?.message || `Tahun ajaran ${val} ditambahkan` });
+      fetchEvaluation({ academic_year: val, page: 1 });
+    } catch (err) {
+      addToast({ type: 'error', title: 'Gagal', message: err.response?.data?.message || 'Gagal menambah tahun ajaran' });
+      setAddYearModal((m) => ({ ...m, saving: false }));
+    }
+  };
+
   const quarters = evalData?.config?.quarters || {
     1: { label: 'Triwulan I (Jul - Sep)' },
     2: { label: 'Triwulan II (Okt - Des)' },
@@ -239,15 +260,6 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={exportScope}
-            onChange={(e) => setExportScope(e.target.value)}
-            className="nb-input !w-auto !h-9 !text-xs font-bold"
-            aria-label="Lingkup Cetak"
-          >
-            <option value="current">Sesuai Filter Aktif</option>
-            {!isWaliKelas && <option value="all_school">Seluruh Sekolah</option>}
-          </select>
           <button type="button" onClick={() => handlePdfAction('print')} className="nb-btn nb-btn-white !h-9 !py-0 !px-3 !text-xs">
             <Printer size={14} /> Cetak PDF
           </button>
@@ -270,13 +282,30 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <div>
             <label className="block text-[10px] font-black uppercase text-gray-600 mb-1">Tahun Ajaran</label>
-            <select
-              value={filters.academic_year}
-              onChange={(e) => setFilters((f) => ({ ...f, academic_year: e.target.value }))}
-              className="nb-input !h-10 !text-xs"
-            >
-              {academicYears.map((ay) => <option key={ay} value={ay}>{ay}</option>)}
-            </select>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={filters.academic_year}
+                onChange={(e) => setFilters((f) => ({ ...f, academic_year: e.target.value }))}
+                className="nb-input !h-10 !text-xs flex-1 min-w-0"
+              >
+                {academicYears.map((ay) => <option key={ay} value={ay}>{ay}</option>)}
+              </select>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lastYear = academicYears[academicYears.length - 1] || defaultAy;
+                    const nextStart = parseInt(lastYear.split('/')[1] || String(ayStart + 1), 10);
+                    setAddYearModal({ open: true, value: `${nextStart}/${nextStart + 1}`, saving: false });
+                  }}
+                  className="nb-btn nb-btn-yellow !h-10 !w-10 !p-0 justify-center flex-shrink-0"
+                  title="Tambah Tahun Ajaran"
+                  aria-label="Tambah Tahun Ajaran"
+                >
+                  <Plus size={15} />
+                </button>
+              )}
+            </div>
           </div>
 
           {periodType === 'monthly' && (
@@ -814,6 +843,63 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
         academicYear={filters.academic_year}
         onSaved={() => fetchEvaluation()}
       />
+
+      {addYearModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="fixed inset-0" onClick={() => setAddYearModal((m) => ({ ...m, open: false }))} />
+          <form
+            onSubmit={handleAddAcademicYear}
+            className="bg-white w-full max-w-sm border-[3px] border-black rounded-2xl shadow-[8px_8px_0_#0d0d0d] relative z-10 overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b-[2.5px] border-black bg-[#facc15]">
+              <h3 className="text-sm font-black text-[#0d0d0d]">Tambah Tahun Ajaran</h3>
+              <button
+                type="button"
+                onClick={() => setAddYearModal((m) => ({ ...m, open: false }))}
+                className="p-1 rounded-md border-2 border-black bg-white"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-black uppercase text-gray-700 mb-1.5">
+                  Tahun Ajaran (Format: YYYY/YYYY)
+                </label>
+                <input
+                  type="text"
+                  required
+                  pattern="\d{4}/\d{4}"
+                  value={addYearModal.value}
+                  onChange={(e) => setAddYearModal((m) => ({ ...m, value: e.target.value }))}
+                  className="nb-input w-full"
+                  placeholder="Contoh: 2027/2028"
+                />
+                <p className="text-[11px] font-semibold text-gray-500 mt-1">
+                  Tahun ajaran baru akan langsung tersedia di Evaluasi Bulanan, Triwulan, Semester, dan Tahunan.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAddYearModal((m) => ({ ...m, open: false }))}
+                  className="nb-btn nb-btn-white nb-btn-sm"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={addYearModal.saving}
+                  className="nb-btn nb-btn-purple nb-btn-sm"
+                >
+                  {addYearModal.saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

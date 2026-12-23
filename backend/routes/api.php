@@ -79,6 +79,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/evaluations/follow-ups/{followUp}', [EvaluationController::class, 'updateFollowUp']);
     Route::get('/evaluations/config', [EvaluationController::class, 'getConfig']);
     Route::post('/evaluations/config', [EvaluationController::class, 'updateConfig']);
+    Route::post('/evaluations/academic-years', [EvaluationController::class, 'addAcademicYear']);
     Route::post('/evaluations/ai-analysis', [EvaluationController::class, 'aiAnalysis']);
     Route::get('/holidays', [EvaluationController::class, 'holidays']);
     Route::post('/holidays', [EvaluationController::class, 'storeHoliday']);
