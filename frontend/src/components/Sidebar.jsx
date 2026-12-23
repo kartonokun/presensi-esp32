@@ -70,12 +70,12 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       )}
 
       <aside
-        className={`w-64 bg-[#facc15] border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex flex-col fixed top-4 left-4 bottom-4 z-50 lg:z-30 overflow-hidden transition-transform duration-200 ${
+        className={`w-64 bg-[#facc15] border-[2.5px] border-black rounded-xl shadow-[5px_5px_0_#0d0d0d] flex flex-col fixed top-4 left-4 bottom-4 z-50 lg:z-30 transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : '-translate-x-[120%] lg:translate-x-0'
         }`}
       >
         {/* Logo */}
-        <div className="px-5 py-4 lg:py-0 lg:h-[92px] border-b-[2.5px] border-black flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 lg:py-0 lg:h-[82px] border-b-[2.5px] border-black flex items-center justify-between gap-2 flex-shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-md bg-[#6d28d9] border-[2.5px] border-black shadow-[3px_3px_0_#000] flex items-center justify-center flex-shrink-0">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
@@ -98,7 +98,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
+        <nav className="flex-1 px-3 py-3 flex flex-col gap-1 overflow-y-auto sidebar-scroll">
           <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1">
             Menu Utama
           </span>
@@ -147,7 +147,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
 
           {isAdmin && (
             <>
-              <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-1 mt-6">
+              <span className="text-[10px] font-black text-[#0d0d0d]/50 uppercase tracking-widest px-2 pb-1 mb-0.5 mt-3">
                 Sistem
               </span>
               {navBottom.map(item => <NavItem key={item.to} {...item} onClick={onClose} />)}
@@ -156,7 +156,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         </nav>
 
         {/* User info */}
-        <div className="px-3 py-4 border-t-[2.5px] border-black">
+        <div className="px-3 py-3 border-t-[2.5px] border-black flex-shrink-0">
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-md bg-white border-[2px] border-black shadow-[3px_3px_0_#000]">
             <div className="w-8 h-8 rounded-md bg-[#6d28d9] border-[2px] border-black flex items-center justify-center text-xs font-black text-white flex-shrink-0">
               {user?.name?.charAt(0).toUpperCase() ?? 'A'}
