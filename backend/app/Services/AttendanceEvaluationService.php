@@ -280,10 +280,14 @@ class AttendanceEvaluationService
 
             foreach ($attendances as $att) {
                 $d = Carbon::parse($att->scanned_at)->timezone($tz)->format('Y-m-d');
-                if ($att->type === 'out' && $att->status === 'early_leave') {
-                    $earlyLeaveMap[$att->student_id][$d] = true;
-                }
-                if ($att->type === 'in' || !isset($byStudentDate[$att->student_id][$d])) {
+                if ($att->type === 'out') {
+                    if ($att->status === 'early_leave') {
+                        $earlyLeaveMap[$att->student_id][$d] = true;
+                    }
+                    if (in_array($att->status, ['early_leave', 'policy_exempt'], true)) {
+                        $byStudentDate[$att->student_id][$d] = $att->status;
+                    }
+                } elseif (!isset($byStudentDate[$att->student_id][$d])) {
                     $byStudentDate[$att->student_id][$d] = $att->status;
                 }
             }
@@ -487,7 +491,7 @@ class AttendanceEvaluationService
             $dayPresent = 0;
             $dayDenom = 1;
 
-            if ($status === 'present' || $status === 'early_leave' || $status === 'policy_exempt') {
+            if (in_array($status, ['present', 'early_leave', 'school_duty', 'remote_learning', 'policy_exempt'], true)) {
                 $hadir++;
                 $dayPresent = 1;
             } elseif ($status === 'late') {
@@ -499,22 +503,9 @@ class AttendanceEvaluationService
             } elseif ($status === 'excused') {
                 $izin++;
                 $dayPresent = 0;
-            } elseif ($status === 'school_duty') {
-                $tugasSekolah++;
-                if ($formula['school_duty_rule'] === 'count_as_present') {
-                    $dayPresent = 1;
-                } else {
-                    $dayDenom = 0;
-                }
-            } elseif ($status === 'remote_learning') {
-                $pjj++;
-                if ($formula['pjj_rule'] === 'count_as_present') {
-                    $dayPresent = 1;
-                } else {
-                    $dayDenom = 0;
-                }
             } else {
                 $alpa++;
+                $dayPresent = 0;
             }
 
             $numerator += $dayPresent;
