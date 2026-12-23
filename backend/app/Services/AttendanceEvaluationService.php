@@ -495,18 +495,10 @@ class AttendanceEvaluationService
                 $dayPresent = 1;
             } elseif ($status === 'sick') {
                 $sakit++;
-                if ($formula['sick_rule'] === 'count_as_present') {
-                    $dayPresent = 1;
-                } elseif ($formula['sick_rule'] === 'exclude_from_denominator') {
-                    $dayDenom = 0;
-                }
+                $dayPresent = 0;
             } elseif ($status === 'excused') {
                 $izin++;
-                if ($formula['excused_rule'] === 'count_as_present') {
-                    $dayPresent = 1;
-                } elseif ($formula['excused_rule'] === 'exclude_from_denominator') {
-                    $dayDenom = 0;
-                }
+                $dayPresent = 0;
             } elseif ($status === 'school_duty') {
                 $tugasSekolah++;
                 if ($formula['school_duty_rule'] === 'count_as_present') {
