@@ -123,7 +123,7 @@ function Layout({ title, children }) {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
   return (
-    <div className="min-h-screen w-full bg-[#f2ede4] overflow-x-clip lg:pl-[272px]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+    <div className="min-h-screen w-full bg-[#f2ede4] overflow-x-clip lg:pl-[280px]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="w-full min-w-0 flex flex-col min-h-screen">
         <div className="w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2 bg-[#f2ede4]/95 backdrop-blur-xs sticky top-0 z-30">
