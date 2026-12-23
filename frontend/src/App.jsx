@@ -60,7 +60,7 @@ function Topbar({ onOpenSidebar }) {
           {/* Teks Judul Rata Tengah */}
           <div className="flex-1 text-center leading-tight min-w-0 px-2">
             <div className="text-base sm:text-xl lg:text-2xl font-black text-[#0d0d0d] tracking-tight">
-              SIPEDI (Sistem Presensi Digital)
+              SIPEDI (SISTEM PRESENSI DIGITAL)
             </div>
             <div className="text-sm sm:text-base lg:text-lg font-extrabold text-[#6d28d9] tracking-tight">
               SMK NEGERI 3 PANDEGLANG

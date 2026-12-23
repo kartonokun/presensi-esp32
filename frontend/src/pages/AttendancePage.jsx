@@ -700,7 +700,7 @@ export default function AttendancePage() {
                   <th>Presensi Pulang</th>
                   <th className="text-center">Foto Pulang</th>
                   <SortHeader label="Perangkat" ascKey="device_asc" descKey="device_desc" currentSort={dailySort} onSort={setDailySort} />
-                  <th className="text-center">Aksi</th>
+                  <th className="text-center sticky right-0 z-10 bg-[#0d0d0d] border-l border-white/15">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -732,7 +732,7 @@ export default function AttendancePage() {
                         <span className="font-extrabold text-[#0d0d0d] text-sm whitespace-nowrap">{r.student?.name ?? '-'}</span>
                       </div>
                     </td>
-                    <td><span className="nb-badge nb-badge-violet text-[10px]">{r.student?.class_name ?? '-'}</span></td>
+                    <td><span className="nb-badge nb-badge-violet text-[10px] whitespace-nowrap">{r.student?.class_name ?? '-'}</span></td>
                     <td className="whitespace-nowrap">
                       {r.check_in_status ? (
                         <div className="flex items-center gap-2">
@@ -783,12 +783,12 @@ export default function AttendancePage() {
                         <span className="text-gray-300 font-bold text-xs">-</span>
                       )}
                     </td>
-                    <td className="font-bold text-xs text-gray-700">{r.device_label ?? '-'}</td>
-                    <td className="text-center">
+                    <td className="font-bold text-xs text-gray-700 whitespace-nowrap">{r.device_label ?? '-'}</td>
+                    <td className="text-center sticky right-0 z-10 bg-white border-l-2 border-black/15">
                       <button
                         type="button"
                         onClick={() => openEditModal(r, 'in')}
-                        className="nb-btn nb-btn-white !h-8 !px-2.5 text-[11px] font-black"
+                        className="nb-btn nb-btn-white !h-8 !px-2.5 text-[11px] font-black whitespace-nowrap"
                         title="Edit Presensi Masuk / Pulang"
                       >
                         <Edit3 size={12} /> Edit

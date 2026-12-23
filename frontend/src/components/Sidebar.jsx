@@ -84,7 +84,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             </div>
             <div>
               <div className="text-sm font-extrabold text-[#0d0d0d]">SIPEDI</div>
-              <div className="text-[11px] font-semibold text-[#0d0d0d]/60 leading-tight">Sistem Informasi Presensi Digital</div>
+              <div className="text-[11px] font-semibold text-[#0d0d0d]/60 leading-tight">SISTEM PRESENSI DIGITAL</div>
             </div>
           </div>
           <button
