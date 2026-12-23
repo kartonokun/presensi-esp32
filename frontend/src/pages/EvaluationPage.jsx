@@ -648,23 +648,23 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[11px]">
               <thead>
-                <tr className="border-b-[2.5px] border-black bg-[#e5dfd6] font-black text-[#0d0d0d] uppercase">
-                  <th className="p-3 text-center">No</th>
-                  <th className="p-3">Nama Murid</th>
-                  <th className="p-3">NISN</th>
-                  <th className="p-3">Kelas</th>
-                  <th className="p-3 text-center">Hari Efektif</th>
-                  <th className="p-3 text-center">Hadir</th>
-                  <th className="p-3 text-center">Terlambat</th>
-                  <th className="p-3 text-center">Sakit</th>
-                  <th className="p-3 text-center">Izin</th>
-                  <th className="p-3 text-center">Alpa</th>
-                  <th className="p-3 text-center">Pulang Cepat</th>
-                  <th className="p-3 text-center">Persentase</th>
-                  <th className="p-3">Kategori</th>
-                  <th className="p-3 text-center">Aksi</th>
+                <tr className="border-b-[2.5px] border-black bg-[#e5dfd6] font-black text-[#0d0d0d] uppercase text-[10px] leading-tight">
+                  <th className="px-1.5 py-2 text-center w-8">No</th>
+                  <th className="px-2 py-2">Nama Murid</th>
+                  <th className="px-1.5 py-2">NISN</th>
+                  <th className="px-1.5 py-2">Kelas</th>
+                  <th className="px-1 py-2 text-center">Hari<br />Efektif</th>
+                  <th className="px-1 py-2 text-center">Hadir</th>
+                  <th className="px-1 py-2 text-center">Telat</th>
+                  <th className="px-1 py-2 text-center">Sakit</th>
+                  <th className="px-1 py-2 text-center">Izin</th>
+                  <th className="px-1 py-2 text-center">Alpa</th>
+                  <th className="px-1 py-2 text-center">Plg<br />Cepat</th>
+                  <th className="px-1 py-2 text-center">%</th>
+                  <th className="px-1.5 py-2">Kategori</th>
+                  <th className="px-1.5 py-2 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/10">
@@ -682,42 +682,42 @@ export default function EvaluationPage({ periodType = 'monthly' }) {
                   </tr>
                 ) : records.map((r, idx) => (
                   <tr key={r.student_id} className="hover:bg-gray-50">
-                    <td className="p-3 text-center font-bold text-gray-500">
+                    <td className="px-1.5 py-2 text-center font-bold text-gray-500">
                       {((evalData?.current_page || 1) - 1) * (evalData?.per_page || 25) + idx + 1}
                     </td>
-                    <td className="p-3 font-black text-[#0d0d0d] whitespace-nowrap">{r.name}</td>
-                    <td className="p-3 font-mono text-gray-600">{r.nisn || '-'}</td>
-                    <td className="p-3 font-bold whitespace-nowrap">{r.class_name || '-'}</td>
-                    <td className="p-3 text-center font-bold">{r.effective_days}</td>
-                    <td className="p-3 text-center font-bold text-emerald-700">{r.hadir}</td>
-                    <td className="p-3 text-center font-bold text-amber-700">{r.terlambat}</td>
-                    <td className="p-3 text-center font-bold">{r.sakit}</td>
-                    <td className="p-3 text-center font-bold">{r.izin}</td>
-                    <td className="p-3 text-center font-bold text-rose-700">{r.alpa}</td>
-                    <td className="p-3 text-center font-bold">{r.pulang_cepat}</td>
-                    <td className="p-3 text-center font-black text-[#6d28d9]">{r.attendance_rate}%</td>
-                    <td className="p-3 whitespace-nowrap">
-                      <span className={`nb-badge text-[10px] ${CATEGORY_BADGE[r.category] || ''}`}>
+                    <td className="px-2 py-2 font-black text-[#0d0d0d] max-w-[140px] leading-tight">{r.name}</td>
+                    <td className="px-1.5 py-2 font-mono text-[10px] text-gray-600 whitespace-nowrap">{r.nisn || '-'}</td>
+                    <td className="px-1.5 py-2 font-bold text-[10px] whitespace-nowrap">{r.class_name || '-'}</td>
+                    <td className="px-1 py-2 text-center font-bold">{r.effective_days}</td>
+                    <td className="px-1 py-2 text-center font-bold text-emerald-700">{r.hadir}</td>
+                    <td className="px-1 py-2 text-center font-bold text-amber-700">{r.terlambat}</td>
+                    <td className="px-1 py-2 text-center font-bold">{r.sakit}</td>
+                    <td className="px-1 py-2 text-center font-bold">{r.izin}</td>
+                    <td className="px-1 py-2 text-center font-bold text-rose-700">{r.alpa}</td>
+                    <td className="px-1 py-2 text-center font-bold">{r.pulang_cepat}</td>
+                    <td className="px-1 py-2 text-center font-black text-[#6d28d9] whitespace-nowrap">{r.attendance_rate}%</td>
+                    <td className="px-1.5 py-2 max-w-[135px]">
+                      <span className={`nb-badge !text-[9px] !px-1.5 !py-0.5 ${CATEGORY_BADGE[r.category] || ''}`}>
                         {r.category}
                       </span>
-                      <div className="text-[10px] font-semibold text-gray-500 mt-0.5">{r.recommendation}</div>
+                      <div className="text-[9px] font-semibold text-gray-500 mt-0.5 leading-tight">{r.recommendation}</div>
                     </td>
-                    <td className="p-3 whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1.5">
+                    <td className="px-1.5 py-2 whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1">
                         <button
                           type="button"
                           onClick={() => setDetailStudentId(r.student_id)}
-                          className="nb-btn nb-btn-white !py-1 !px-2 !text-[11px]"
+                          className="nb-btn nb-btn-white !py-1 !px-1.5 !text-[10px]"
                         >
-                          <Eye size={12} /> Detail
+                          <Eye size={11} /> Detail
                         </button>
                         {canEditFollowUp && (
                           <button
                             type="button"
                             onClick={() => setFollowUpStudent(r)}
-                            className="nb-btn nb-btn-yellow !py-1 !px-2 !text-[11px]"
+                            className="nb-btn nb-btn-yellow !py-1 !px-1.5 !text-[10px]"
                           >
-                            <ClipboardEdit size={12} /> Tindakan
+                            <ClipboardEdit size={11} /> Tindakan
                           </button>
                         )}
                       </div>
